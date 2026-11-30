@@ -4,6 +4,9 @@
 /admin/index.html
   Cache-Control: no-cache, no-store, must-revalidate
 
+/calendar/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /config.js
   Cache-Control: no-cache, no-store, must-revalidate
 
