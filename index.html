@@ -457,10 +457,26 @@
         <div id="semesterQuickPanel" class="sub-panel-coral hidden">
           <div class="sub-panel-title">
             <span>🎓 學期申請期間快速帶入（大專校院正式學籍）</span>
+            <span class="badge badge-day">最多 3 年／畢業即停</span>
           </div>
-          <select id="semesterQuickSelect" class="select" onchange="onSemesterQuickSelect()">
-            <option value="">-- 選擇學期自動帶入申請起訖日 --</option>
-          </select>
+          <p id="semesterPanelDesc" class="hint" style="margin:0 0 10px;color:#6E4700;">
+            系統已自動依申請當下時間往後推算最多 3 年並去除過去日期；請選擇預計畢業時間，並勾選要提醒的學期（可重複勾選，畢業後即自動停止）：
+          </p>
+
+          <div class="field-group" style="margin-bottom:10px;">
+            <label class="field-label" for="graduationYmSelect" style="font-size:12.5px;color:#6E4700;">預計畢業學年度／時間（提醒至畢業後即停止）</label>
+            <select id="graduationYmSelect" class="select" onchange="onGraduationYmChange()"></select>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;font-weight:700;color:#6E4700;">勾選要提醒的補助申請學期（可複選，最多 3 年）：</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="selectAllValidSemesters()">全選畢業前學期</button>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="selectOnlyFirstSemester()">僅選最近 1 學期</button>
+            </div>
+          </div>
+
+          <div id="semesterCheckboxList" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
 
         
@@ -557,6 +573,7 @@
       officialSchedules: [],
       selectedScheduleId: '',
       vtcMatches: [],
+      upcomingSemesters: [],
       previewTimer: null,
       previewSeq: 0,
       lastPreviewSchedule: [],
@@ -740,6 +757,63 @@
         });
     }
 
+    function ensureClientFormalDegreeTypes(typesList) {
+      var arr = Array.isArray(typesList) ? typesList.slice() : [];
+      var unread = arr.find(function (t) { return t.applyType === '就讀正式學籍（未就讀）'; });
+      if (unread) {
+        if (!Number(unread.visibleStageCount) || Number(unread.visibleStageCount) < 3) {
+          unread.visibleStageCount = 3;
+          unread.totalStageCount = Math.max(3, Number(unread.totalStageCount || 3));
+        }
+        var hasRegEnd = (unread.dateFields || []).some(function (f) { return f.key === 'regEnd'; });
+        if (!hasRegEnd) {
+          unread.dateFields = [
+            { key: 'regEnd', label: '學校報名截止日', optional: true },
+            { key: 'subsidyStart', label: '申請補助開始日', optional: false },
+            { key: 'subsidyEnd', label: '申請補助截止日', optional: false }
+          ];
+        }
+      } else {
+        arr.push({
+          applyType: '就讀正式學籍（未就讀）',
+          liffGroup: '就學進修',
+          noteExample: '例：國立雲林科技大學',
+          visibleStageCount: 3,
+          totalStageCount: 3,
+          dateFields: [
+            { key: 'regEnd', label: '學校報名截止日', optional: true },
+            { key: 'subsidyStart', label: '申請補助開始日', optional: false },
+            { key: 'subsidyEnd', label: '申請補助截止日', optional: false }
+          ]
+        });
+      }
+
+      var enrolled = arr.find(function (t) { return t.applyType === '就讀正式學籍（已就讀）'; });
+      if (!enrolled) {
+        arr.push({
+          applyType: '就讀正式學籍（已就讀）',
+          liffGroup: '就學進修',
+          noteExample: '例：國立雲林科技大學（已就讀）',
+          visibleStageCount: 2,
+          totalStageCount: 2,
+          dateFields: [
+            { key: 'subsidyStart', label: '申請補助開始日', optional: false },
+            { key: 'subsidyEnd', label: '申請補助截止日', optional: false }
+          ]
+        });
+      } else {
+        
+        enrolled.dateFields = (enrolled.dateFields || []).filter(function (f) { return f.key !== 'regEnd'; });
+        if (!enrolled.dateFields.length) {
+          enrolled.dateFields = [
+            { key: 'subsidyStart', label: '申請補助開始日', optional: false },
+            { key: 'subsidyEnd', label: '申請補助截止日', optional: false }
+          ];
+        }
+      }
+      return arr;
+    }
+
     function loadInitialTypes() {
       setLoading(true, '載入業務期程規則中...');
       postLiffApi('getTypes', {}, function (res) {
@@ -748,7 +822,7 @@
           showToast((res && res.message) || '載入業務規則失敗', 'err');
           return;
         }
-        state.types = res.types || [];
+        state.types = ensureClientFormalDegreeTypes(res.types || []);
         state.officialSchedules = res.officialSchedules || [];
 
         var initGroup = getQueryParam('group');
@@ -804,8 +878,10 @@
       sel.innerHTML = '<option value="">-- 請選擇申請種類 --</option>';
       scoped.forEach(function (t) {
         var opt = document.createElement('option');
+        var cleanName = String(t.applyType || '').replace(/[（(]共\s*\d+\s*階段提醒[)）]/g, '').trim();
         opt.value = t.applyType;
-        opt.textContent = t.applyType + '（共 ' + (t.visibleStageCount || t.totalStageCount || 1) + ' 階段提醒）';
+        
+        opt.textContent = cleanName;
         sel.appendChild(opt);
       });
 
@@ -854,12 +930,6 @@
       }
 
       
-      if (applyType.indexOf('正式學籍') !== -1) {
-        document.getElementById('semesterQuickSelect').value = '';
-        semPanel.classList.remove('hidden');
-      }
-
-      
       var matchingSch = state.officialSchedules.filter(function (s) {
         return s.status !== '停用' && s.applyType === applyType;
       });
@@ -877,7 +947,11 @@
       }
 
       
-      var fields = found.dateFields || [{ key: 'startDate', label: '基準日期', optional: false }];
+      var isEnrolledDegree = applyType.indexOf('已就讀') !== -1;
+      var fields = (found.dateFields || [{ key: 'startDate', label: '基準日期', optional: false }]).filter(function (f) {
+        if (isEnrolledDegree && f.key === 'regEnd') return false;
+        return true;
+      });
       fields.forEach(function (f) {
         var div = document.createElement('div');
         div.className = 'field-group';
@@ -891,6 +965,19 @@
             'onchange="this.classList.remove(\'input-missing\');debouncedPreview()">';
         dateWrap.appendChild(div);
       });
+
+      
+      if (applyType.indexOf('正式學籍') !== -1) {
+        var descEl = document.getElementById('semesterPanelDesc');
+        if (descEl) {
+          descEl.textContent = isEnrolledDegree
+            ? '【已就讀人員專用】只提醒每學期「補助申請期間」！系統已自動往後推算最多 3 年並去除過去日期，可重複勾選您要提醒的學期（提醒至畢業後即停止）：'
+            : '【未就讀人員】系統已自動以當下時間往後推算最多 3 年並去除過去日期；可重複勾選要提醒的學期（提醒至畢業後即停止），若有學校報名截止日亦可於下方選填：';
+        }
+        semPanel.classList.remove('hidden');
+        buildSemesterOptions();
+        selectOnlyFirstSemester();
+      }
     }
 
     
@@ -992,31 +1079,198 @@
       runPreviewSchedule();
     }
 
-    function buildSemesterOptions() {
-      var sel = document.getElementById('semesterQuickSelect');
-      if (!sel) return;
-      var nowYear = new Date().getFullYear();
-      sel.innerHTML = '<option value="">-- 選擇學期自動帶入補助申請起訖日 --</option>';
-      for (var y = nowYear; y <= nowYear + 2; y++) {
-        var opt2 = document.createElement('option');
-        opt2.value = y + '-02-01|' + y + '-03-15';
-        opt2.textContent = (y - 1912) + ' 學年第 2 學期（' + y + '/02/01 ～ ' + y + '/03/15）';
-        sel.appendChild(opt2);
-
-        var opt1 = document.createElement('option');
-        opt1.value = y + '-09-01|' + y + '-10-15';
-        opt1.textContent = (y - 1911) + ' 學年第 1 學期（' + y + '/09/01 ～ ' + y + '/10/15）';
-        sel.appendChild(opt1);
-      }
+    function getTodayIsoLocal() {
+      var d = new Date();
+      var y = d.getFullYear();
+      var m = String(d.getMonth() + 1).padStart(2, '0');
+      var day = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
     }
 
-    function onSemesterQuickSelect() {
-      var val = document.getElementById('semesterQuickSelect').value;
-      if (!val || val.indexOf('|') === -1) return;
-      var parts = val.split('|');
-      setDateInputValue('subsidyStart', parts[0]);
-      setDateInputValue('subsidyEnd', parts[1]);
-      runPreviewSchedule();
+    function buildSemesterOptions() {
+      var listWrap = document.getElementById('semesterCheckboxList');
+      var gradSel = document.getElementById('graduationYmSelect');
+      if (!listWrap || !gradSel) return;
+
+      var todayIso = getTodayIsoLocal();
+      var nowYear = new Date().getFullYear();
+      var candidates = [];
+
+      
+      for (var y = nowYear; y <= nowYear + 4; y++) {
+        candidates.push({
+          id: 'SEM_' + (y - 1912) + '_2',
+          label: (y - 1912) + '學年第2學期',
+          fullText: (y - 1912) + ' 學年第 2 學期（' + y + '/02/01 ～ ' + y + '/03/15）',
+          subsidyStart: y + '-02-01',
+          subsidyEnd: y + '-03-15'
+        });
+        candidates.push({
+          id: 'SEM_' + (y - 1911) + '_1',
+          label: (y - 1911) + '學年第1學期',
+          fullText: (y - 1911) + ' 學年第 1 學期（' + y + '/09/01 ～ ' + y + '/10/15）',
+          subsidyStart: y + '-09-01',
+          subsidyEnd: y + '-10-15'
+        });
+      }
+
+      
+      var upcoming = candidates.filter(function (c) {
+        return c.subsidyEnd >= todayIso;
+      }).slice(0, 6);
+      state.upcomingSemesters = upcoming;
+
+      
+      gradSel.innerHTML = '';
+      var gradOptions = [];
+      for (var gy = nowYear; gy <= nowYear + 4; gy++) {
+        var janYm = gy + '-01';
+        if (janYm + '-31' >= todayIso) {
+          gradOptions.push({
+            ym: janYm,
+            text: (gy - 1912) + ' 學年上學期畢業（' + gy + ' 年 1 月畢業後即停止提醒）'
+          });
+        }
+        var junYm = gy + '-06';
+        if (junYm + '-30' >= todayIso) {
+          gradOptions.push({
+            ym: junYm,
+            text: (gy - 1912) + ' 學年應屆畢業（' + gy + ' 年 6 月畢業後即停止提醒｜' + (gy - 1911) + '年畢業）'
+          });
+        }
+      }
+      
+      var defaultGradYm = '';
+      if (upcoming.length > 0) {
+        var lastSemYear = Number(upcoming[upcoming.length - 1].subsidyEnd.slice(0, 4));
+        defaultGradYm = lastSemYear + '-06';
+      }
+      gradOptions.forEach(function (g) {
+        var opt = document.createElement('option');
+        opt.value = g.ym;
+        opt.textContent = g.text;
+        gradSel.appendChild(opt);
+      });
+      if (defaultGradYm && gradOptions.some(function (g) { return g.ym === defaultGradYm; })) {
+        gradSel.value = defaultGradYm;
+      } else if (gradOptions.length > 0) {
+        gradSel.value = gradOptions[Math.min(gradOptions.length - 1, 5)].ym;
+      }
+
+      renderSemesterCheckboxes();
+    }
+
+    function renderSemesterCheckboxes(preserveCheckedMap) {
+      var listWrap = document.getElementById('semesterCheckboxList');
+      var gradSel = document.getElementById('graduationYmSelect');
+      if (!listWrap) return;
+
+      var gradYm = gradSel ? String(gradSel.value || '').trim() : '';
+      var prevChecked = preserveCheckedMap || {};
+      if (!preserveCheckedMap) {
+        document.querySelectorAll('.sem-multi-chk').forEach(function (el) {
+          prevChecked[el.getAttribute('data-id')] = el.checked;
+        });
+      }
+
+      listWrap.innerHTML = '';
+      (state.upcomingSemesters || []).forEach(function (sem, idx) {
+        var isAfterGrad = gradYm && (sem.subsidyStart.slice(0, 7) > gradYm);
+        var isChecked = !isAfterGrad && (prevChecked[sem.id] !== undefined ? prevChecked[sem.id] : idx === 0);
+
+        var row = document.createElement('label');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:9px;background:' +
+          (isAfterGrad ? '#F3F4F6' : (isChecked ? '#FFFFFF' : 'rgba(255,255,255,0.65)')) +
+          ';border:1.5px solid ' + (isAfterGrad ? '#E5E7EB' : (isChecked ? '#E09F3E' : '#F2D388')) +
+          ';cursor:' + (isAfterGrad ? 'not-allowed' : 'pointer') + ';opacity:' + (isAfterGrad ? '0.6' : '1') + ';font-size:13.5px;';
+
+        row.innerHTML =
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<input type="checkbox" class="sem-multi-chk" data-id="' + escapeHtml(sem.id) + '" ' +
+              'data-label="' + escapeHtml(sem.label) + '" ' +
+              'data-start="' + escapeHtml(sem.subsidyStart) + '" ' +
+              'data-end="' + escapeHtml(sem.subsidyEnd) + '" ' +
+              (isChecked ? 'checked ' : '') +
+              (isAfterGrad ? 'disabled ' : '') +
+              'onchange="onSemesterCheckChange()" style="width:16px;height:16px;">' +
+            '<span style="font-weight:700;color:var(--charcoal);">' + escapeHtml(sem.fullText) + '</span>' +
+          '</div>' +
+          (isAfterGrad
+            ? '<span class="badge badge-off">畢業後停止</span>'
+            : (isChecked ? '<span class="badge badge-ok">已勾選提醒</span>' : '<span class="badge badge-day">可勾選</span>'));
+
+        listWrap.appendChild(row);
+      });
+    }
+
+    function onGraduationYmChange() {
+      
+      var gradSel = document.getElementById('graduationYmSelect');
+      var gradYm = gradSel ? String(gradSel.value || '').trim() : '';
+      var map = {};
+      (state.upcomingSemesters || []).forEach(function (sem) {
+        map[sem.id] = !(gradYm && sem.subsidyStart.slice(0, 7) > gradYm);
+      });
+      renderSemesterCheckboxes(map);
+      syncSemesterDatesAndPreview();
+    }
+
+    function selectAllValidSemesters() {
+      var gradSel = document.getElementById('graduationYmSelect');
+      var gradYm = gradSel ? String(gradSel.value || '').trim() : '';
+      var map = {};
+      (state.upcomingSemesters || []).forEach(function (sem) {
+        map[sem.id] = !(gradYm && sem.subsidyStart.slice(0, 7) > gradYm);
+      });
+      renderSemesterCheckboxes(map);
+      syncSemesterDatesAndPreview();
+    }
+
+    function selectOnlyFirstSemester() {
+      var map = {};
+      (state.upcomingSemesters || []).forEach(function (sem, idx) {
+        map[sem.id] = idx === 0;
+      });
+      renderSemesterCheckboxes(map);
+      syncSemesterDatesAndPreview();
+    }
+
+    function onSemesterCheckChange() {
+      renderSemesterCheckboxes();
+      syncSemesterDatesAndPreview();
+    }
+
+    function collectSelectedSemesters() {
+      var applyType = document.getElementById('applyTypeSelect').value || '';
+      if (applyType.indexOf('正式學籍') === -1) return [];
+      var list = [];
+      document.querySelectorAll('.sem-multi-chk').forEach(function (chk) {
+        if (chk.checked && !chk.disabled) {
+          list.push({
+            id: chk.getAttribute('data-id') || '',
+            label: chk.getAttribute('data-label') || '',
+            subsidyStart: chk.getAttribute('data-start') || '',
+            subsidyEnd: chk.getAttribute('data-end') || ''
+          });
+        }
+      });
+      return list;
+    }
+
+    function getSelectedGraduationYm() {
+      var applyType = document.getElementById('applyTypeSelect').value || '';
+      if (applyType.indexOf('正式學籍') === -1) return '';
+      var gradSel = document.getElementById('graduationYmSelect');
+      return gradSel ? String(gradSel.value || '').trim() : '';
+    }
+
+    function syncSemesterDatesAndPreview() {
+      var checked = collectSelectedSemesters();
+      if (checked.length > 0) {
+        setDateInputValue('subsidyStart', checked[0].subsidyStart);
+        setDateInputValue('subsidyEnd', checked[0].subsidyEnd);
+        runPreviewSchedule();
+      }
     }
 
     function setDateInputValue(key, val) {
@@ -1053,7 +1307,9 @@
     function runPreviewSchedule() {
       var applyType = document.getElementById('applyTypeSelect').value;
       var dates = collectInputDates();
-      if (!applyType || !Object.keys(dates).length) return;
+      var selectedSemesters = collectSelectedSemesters();
+      var graduationYm = getSelectedGraduationYm();
+      if (!applyType || (!Object.keys(dates).length && !selectedSemesters.length)) return;
 
       var seq = ++state.previewSeq;
       var wrap = document.getElementById('previewScheduleWrap');
@@ -1064,6 +1320,8 @@
       postLiffApi('preview', {
         applyType: applyType,
         dates: dates,
+        selectedSemesters: selectedSemesters,
+        graduationYm: graduationYm,
         isFullTime: document.getElementById('isFullTimeChk').checked
       }, function (res) {
         if (seq !== state.previewSeq) return;
@@ -1106,6 +1364,8 @@
       var applyType = document.getElementById('applyTypeSelect').value;
       var caseNote = (document.getElementById('caseNoteInput').value || '').trim();
       var dates = collectInputDates();
+      var selectedSemesters = collectSelectedSemesters();
+      var graduationYm = getSelectedGraduationYm();
 
       if (!applicantName) {
         document.getElementById('applicantNameInput').classList.add('input-missing');
@@ -1116,7 +1376,11 @@
         showToast('請選擇申請種類', 'err');
         return;
       }
-      if (!Object.keys(dates).length) {
+      if (applyType.indexOf('正式學籍') !== -1 && !selectedSemesters.length && !dates.subsidyStart) {
+        showToast('請至少勾選 1 個要提醒的補助申請學期', 'err');
+        return;
+      }
+      if (!Object.keys(dates).length && !selectedSemesters.length) {
         showToast('請至少填寫一個基準日期', 'err');
         return;
       }
@@ -1128,7 +1392,9 @@
         caseNote: caseNote,
         scheduleId: state.selectedScheduleId,
         isFullTime: document.getElementById('isFullTimeChk').checked,
-        dates: dates
+        dates: dates,
+        selectedSemesters: selectedSemesters,
+        graduationYm: graduationYm
       }, function (res) {
         setLoading(false);
         if (!res || !res.ok) {
