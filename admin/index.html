@@ -539,6 +539,12 @@
     .stat-label { font-size: 12px; color: var(--muted); }
     .stat-val { font-size: 15.5px; font-weight: 700; margin-top: 4px; color: var(--charcoal); }
   </style>
+  <script>
+    window.YUNLIN_CONFIG = window.YUNLIN_CONFIG || {};
+    if (!window.YUNLIN_CONFIG.GAS_EXEC_URL) window.YUNLIN_CONFIG.GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbxwdHIAVg4i94VGv2kzGg0ucF8imNygHHe0YGg6SrpU7D4FBBH3_bND7FeQS5zkdNIg/exec";
+    if (!window.YUNLIN_CONFIG.LIFF_ID && "2008684618-La9yGWCX") window.YUNLIN_CONFIG.LIFF_ID = "2008684618-La9yGWCX";
+    if (!window.GAS_EXEC_URL) window.GAS_EXEC_URL = window.YUNLIN_CONFIG.GAS_EXEC_URL;
+  </script>
 </head>
 <body>
 
@@ -650,14 +656,26 @@
       
       <section id="tab-daytime" class="tab-section">
         <div class="panel" style="padding:14px 20px;margin-bottom:16px;">
-          <div class="toolbar" style="margin-bottom:0;">
-            <div style="flex:1;min-width:240px;">
-              <strong style="font-size:15px;color:var(--charcoal);">傳送自動提醒登記連結給民眾</strong>
-              <span class="hint" style="margin-left:8px;">民眾點開登記並經本處確認同意後，系統於期限前自動發送 LINE 提醒。</span>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="toolbar" style="margin-bottom:0;">
+              <div style="flex:1;min-width:240px;">
+                <strong style="font-size:14.5px;color:var(--charcoal);">LINE 自動提醒登記連結（LIFF）</strong>
+                <span class="hint" style="margin-left:6px;">民眾登記並經本處確認同意後，系統於期限前自動發送 LINE 提醒。</span>
+              </div>
+              <div class="toolbar-group" style="flex:1;max-width:460px;">
+                <input id="remLiffUrlDisplay" class="input" style="font-size:13px;padding:7px 12px;" readonly placeholder="尚未設定登記連結（請洽管理員）">
+                <button type="button" id="remCopyLiffBtn" class="btn btn-primary btn-sm" onclick="copyLiffUrlUI()">複製 LIFF</button>
+              </div>
             </div>
-            <div class="toolbar-group" style="flex:1;max-width:460px;">
-              <input id="remLiffUrlDisplay" class="input" style="font-size:13px;padding:7px 12px;" readonly placeholder="尚未設定登記連結（請洽管理員）">
-              <button type="button" id="remCopyLiffBtn" class="btn btn-primary btn-sm" onclick="copyLiffUrlUI()">複製連結</button>
+            <div class="toolbar" style="margin-bottom:0;padding-top:10px;border-top:1px dashed var(--border);">
+              <div style="flex:1;min-width:240px;">
+                <strong style="font-size:14.5px;color:var(--cyan-dark);">Google 行事曆提醒獨立連結（免授權）</strong>
+                <span class="hint" style="margin-left:6px;">不需 LINE 授權，民眾點開選擇日期即可一鍵加入自己的 Google 行事曆（不適合傳 LIFF 時改傳此連結）。</span>
+              </div>
+              <div class="toolbar-group" style="flex:1;max-width:460px;">
+                <input id="remCalendarUrlDisplay" class="input" style="font-size:13px;padding:7px 12px;" readonly value="https://yunlin-vac-portal.pages.dev/calendar/">
+                <button type="button" id="remCopyCalBtn" class="btn btn-cyan btn-sm" onclick="copyCalendarUrlUI()">複製行事曆連結</button>
+              </div>
             </div>
           </div>
         </div>
@@ -856,7 +874,7 @@
             <div class="toolbar">
               <div>
                 <h3 class="panel-title">提醒文案排程管理</h3>
-                <div class="hint" style="margin:0;">同時套用於「自動推播」與「手動提醒排程」；點複製新增可加階段。</div>
+                <div class="hint" style="margin:0;">同時套用於「自動推播」、「手動提醒」與「Google 行事曆提醒」。</div>
               </div>
               <button type="button" id="remTplAddBtn" class="btn btn-primary btn-sm" onclick="openReminderTplModal(null, false)">新增規則</button>
             </div>
@@ -1248,7 +1266,7 @@
             <div class="toolbar">
               <div>
                 <h3 class="panel-title">官方期程資料庫（職訓簡章／委辦班隊／考試期日表）</h3>
-                <div class="hint" style="margin:0;">匯入後，LIFF 與「新增手動提醒」皆可直接點選自動帶入日期與班別名稱。</div>
+                <div class="hint" style="margin:0;">匯入後，LIFF、Google 行事曆頁與「新增手動提醒」皆可直接點選帶入日期與班別名稱。</div>
               </div>
               <div class="toolbar-group">
                 <select id="schSourceFilter" class="select" style="width:auto;" onchange="renderOfficialSchedulesTable()">
@@ -2146,8 +2164,8 @@
     daytime: {
       title: '常用回覆｜操作說明',
       items: [
-        '<strong>最上方連結列</strong>：點「複製連結」傳給民眾，對方填寫並經後台同意後，就會在期限前自動收到 LINE 提醒。',
-        '<strong>左欄「手動提醒排程」</strong>：針對不想綁定自動提醒的申請人，點「新增手動提醒」可直接帶入「手動名單_*」補填缺漏日期，或手動建檔套用排程與文案；時間到按「複製訊息」貼到旁邊的官方 LINE，傳完點「已傳送」，不需要的階段隨時可點「移除」。',
+        '<strong>最上方雙連結列</strong>：「複製 LIFF」供民眾綁定 LINE 自動推播；若不適合傳 LIFF（如未加好友、不願授權或節省額度），可改點「複製行事曆連結」，民眾點開可直接一鍵加入自己的 Google 行事曆。',
+        '<strong>左欄「手動提醒排程」</strong>：針對不想綁定自動提醒的申請人，點「新增手動提醒」可直接帶入「手動名單_*」補填缺漏日期，或手動建檔套用排程與文案；時間到按「複製訊息」貼到官方 LINE，傳完點「已傳送」。',
         '<strong>右欄「常用回覆」</strong>：預設只顯示您負責業務的問答，輸入關鍵字篩選後按「複製文字」即可貼回 LINE（輪播卡片標記會自動濾除，只保留乾淨純文字與網址）。'
       ]
     },
@@ -2164,7 +2182,7 @@
       items: [
         '<strong>左欄「已綁定自動提醒名單」</strong>：民眾登記後先標記為「待審核」置頂，點「同意列入排程」才啟用自動推播；同案預設只顯示最近一筆提醒，點底部「詳細資訊」可展開其餘階段或修訂基準日。',
         '<strong>正式學籍畢業篩選</strong>：於模組下拉選單選擇「就讀正式學籍」時，即會顯示畢業年度篩選與群組發送問卷功能。',
-        '<strong>右欄「提醒文案排程管理」</strong>：管理各業務提醒時間點與文案範本，修改後會同時套用至自動推播與手動提醒排程。'
+        '<strong>右欄「提醒文案排程管理」</strong>：管理各業務提醒時間點與文案範本，修改後會同時套用至自動推播、手動提醒與 Google 行事曆獨立頁。'
       ]
     },
     manage: {
@@ -2239,6 +2257,15 @@
     batchItems: [],
     draftTimer: null
   };
+
+  function getDefaultCalendarUrl() {
+    try {
+      if (window.location && /^https?:\/\//.test(window.location.origin) && window.location.origin.indexOf('script.google.com') === -1) {
+        return window.location.origin + '/calendar/';
+      }
+    } catch (e) {}
+    return 'https://yunlin-vac-portal.pages.dev/calendar/';
+  }
 
   
   
@@ -2408,6 +2435,9 @@
     loadPinnedKeys();
     saveOwnerProfile(loadSavedOwnerProfile());
     buildMcSemesterOptions();
+
+    const calInp = document.getElementById('remCalendarUrlDisplay');
+    if (calInp) calInp.value = getDefaultCalendarUrl();
 
     document.getElementById('passcodeInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') doLogin();
@@ -2728,6 +2758,8 @@
 
         state.reminderLiffUrl = String(state.settings.liffUrl || '').trim();
         document.getElementById('remLiffUrlDisplay').value = state.reminderLiffUrl;
+        const calInp = document.getElementById('remCalendarUrlDisplay');
+        if (calInp) calInp.value = getDefaultCalendarUrl();
 
         refreshAllViews();
         refreshManualRemindersUI(false);
@@ -3638,8 +3670,9 @@
       .withFailureHandler(function (err) { setLoading(false); showToast('移除異常：' + (err.message || err), 'err'); })
       .apiDeleteManualReminder(state.token, rowIndex, !!deleteWholeCase, caseId);
   }
-<!-- =====【Admin.html v7.5 第 2/3 則結束，請直接於下方接續貼上第 3/3 則】===== -->
-<!-- =====【Admin.html v7.5 第 3/3 則開始】===== -->
+<!-- =====【Admin.html v7.6 第 2/3 則結束，請直接於下方接續貼上第 3/3 則】===== -->
+
+
   
   
   
@@ -4218,6 +4251,9 @@
         state.reminderOaChatUrl = res.oaChatUrl || 'https://chat.line.biz/';
 
         document.getElementById('remLiffUrlDisplay').value = state.reminderLiffUrl || '';
+        const calInp = document.getElementById('remCalendarUrlDisplay');
+        if (calInp) calInp.value = getDefaultCalendarUrl();
+
         renderManualReminders();
         renderReminderRecords();
         renderReminderTypeFilter();
@@ -4265,7 +4301,14 @@
   function copyLiffUrlUI() {
     const url = (document.getElementById('remLiffUrlDisplay').value || '').trim();
     if (!url) { showToast('尚未設定登記連結，請洽管理員', 'err'); return; }
-    copyTextValue(url, '已複製提醒登記連結，可直接貼回 LINE 傳給民眾');
+    copyTextValue(url, '已複製 LINE 自動提醒登記連結，可直接貼回 LINE 傳給民眾');
+  }
+
+  function copyCalendarUrlUI() {
+    const inp = document.getElementById('remCalendarUrlDisplay');
+    const url = (inp && inp.value ? inp.value : getDefaultCalendarUrl()).trim();
+    if (!url) { showToast('尚未取得行事曆連結', 'err'); return; }
+    copyTextValue(url, '已複製 Google 行事曆提醒獨立連結，可直接貼給民眾');
   }
 
   function toggleReminderTriggerUI() {
