@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>雲林縣榮民服務處｜Google 行事曆期程提醒產生器</title>
+  <script src="../config.js"></script>
+  <script src="../api-bridge.js"></script>
+  <style>
+    :root {
+      --bg: #F4F7F7;
+      --surface: #FFFFFF;
+      --surface-soft: #F9FBFB;
+      --primary: #0F5C59;
+      --primary-dark: #0A4543;
+      --primary-light: #EBF5F4;
+      --primary-border: #BFE0DD;
+      --accent: #1A73E8;
+      --accent-dark: #1558B0;
+      --accent-light: #E8F0FE;
+      --coral: #FF6B6B;
+      --charcoal: #2F3235;
+      --text: #33363A;
+      --muted: #6C747B;
+      --border: #E5EAEB;
+      --day-bg: #FFF9EB;
+      --day-border: #F2D388;
+      --day-text: #8F5B00;
+      --ok-bg: #ECF9F0;
+      --ok-text: #1F7A3E;
+      --warn-bg: #FFF6E5;
+      --warn-text: #A05A00;
+      --err-bg: #FFF0F0;
+      --err-text: #C93535;
+      --radius: 14px;
+      --shadow: 0 6px 24px rgba(15, 55, 53, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 48px;
+    }
+
+    button, input, select, textarea { font-family: inherit; font-size: 14px; }
+    .hidden { display: none !important; }
+
+     
+    #loadingMask {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(3px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .loading-box {
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 22px 30px; border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08); text-align: center; min-width: 230px;
+    }
+    .spinner {
+      width: 30px; height: 30px; margin: 0 auto 12px;
+      border: 2.5px solid var(--primary-light);
+      border-top-color: var(--primary);
+      border-radius: 50%; animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #toastBox {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 10000; display: flex; flex-direction: column; gap: 8px;
+      width: calc(100% - 32px); max-width: 400px; pointer-events: none;
+    }
+    .toast {
+      background: var(--charcoal); color: #FFF; padding: 11px 18px;
+      border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      font-size: 13.5px; text-align: center; animation: fadeIn 0.2s ease;
+    }
+    .toast.err { background: #C93535; }
+    .toast.ok { background: #1D3533; border-left: 4px solid #38D9E3; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+     
+    .hero-header {
+      background: linear-gradient(125deg, #0D4F4C 0%, #0F6C68 62%, #158984 100%);
+      color: #FFF;
+      padding: 20px 18px 26px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(15, 92, 89, 0.22);
+    }
+    .hero-header::after {
+      content: "";
+      position: absolute; right: -45px; bottom: -55px;
+      width: 170px; height: 170px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .hero-inner {
+      max-width: 640px; margin: 0 auto; position: relative; z-index: 1;
+    }
+    .hero-badge-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(255, 255, 255, 0.2); color: #FFF;
+      padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .noauth-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255, 255, 255, 0.16); color: #E2FFF9;
+      padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .hero-title {
+      margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: 0.4px;
+    }
+    .hero-sub {
+      margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.92);
+    }
+
+     
+    .container {
+      max-width: 640px; margin: -14px auto 0; padding: 0 14px;
+      position: relative; z-index: 2;
+    }
+
+     
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 16px;
+      box-shadow: var(--shadow); margin-bottom: 14px;
+    }
+    .card-title {
+      margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--charcoal);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .card-desc {
+      margin: 0 0 14px; font-size: 13px; color: var(--muted);
+    }
+
+    .prefill-banner {
+      background: var(--ok-bg); border: 1px solid #B7E4C7; color: var(--ok-text);
+      border-radius: 12px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px;
+    }
+
+     
+    .group-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 380px) {
+      .group-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .group-btn {
+      border: 1.5px solid var(--border); background: var(--surface-soft);
+      color: var(--charcoal); border-radius: 11px; padding: 10px 8px;
+      font-weight: 700; font-size: 13.5px; cursor: pointer;
+      transition: 0.15s; text-align: center;
+    }
+    .group-btn:hover { border-color: var(--primary-border); background: var(--primary-light); }
+    .group-btn.active {
+      border-color: var(--primary); background: var(--primary-light);
+      color: var(--primary-dark); box-shadow: 0 2px 8px rgba(15, 92, 89, 0.14);
+    }
+
+     
+    .field-group { margin-bottom: 14px; }
+    .field-label {
+      display: block; font-size: 13.5px; font-weight: 700;
+      color: var(--charcoal); margin-bottom: 6px;
+    }
+    .field-label .req { color: #C93535; margin-left: 3px; }
+    .field-label .opt { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 4px; }
+    .input, .select {
+      width: 100%; padding: 10px 12px; border: 1.5px solid var(--border);
+      border-radius: 10px; background: #FFF; color: var(--text);
+      font-size: 14.5px; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input:focus, .select:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 92, 89, 0.12);
+    }
+    .hint {
+      font-size: 12.5px; color: var(--muted); margin-top: 5px;
+    }
+    .grad-row {
+      display: grid; grid-template-columns: 1fr 125px; gap: 8px;
+    }
+
+     
+    .sub-panel-coral {
+      background: var(--day-bg); border: 1px solid var(--day-border);
+      border-radius: 12px; padding: 13px 14px; margin-bottom: 14px;
+    }
+    .sub-panel-title {
+      font-size: 13.5px; font-weight: 700; color: var(--day-text);
+      margin: 0 0 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    }
+
+     
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 15px; border-radius: 10px; font-weight: 700; font-size: 14px;
+      border: 1px solid transparent; cursor: pointer; transition: 0.16s;
+      text-decoration: none;
+    }
+    .btn-gcal {
+      background: var(--accent); color: #FFF;
+      box-shadow: 0 3px 10px rgba(26, 115, 232, 0.24);
+    }
+    .btn-gcal:hover { background: var(--accent-dark); }
+    .btn-gcal.added {
+      background: var(--ok-bg); color: var(--ok-text); border-color: #A7DFB9; box-shadow: none;
+    }
+    .btn-primary {
+      background: var(--primary); color: #FFF;
+      box-shadow: 0 4px 14px rgba(15, 92, 89, 0.22);
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: #FFF; color: var(--charcoal); border-color: var(--border); }
+    .btn-outline:hover { background: var(--surface-soft); border-color: #C5D0D2; }
+    .btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+    .btn-block { width: 100%; padding: 12px 16px; font-size: 15px; border-radius: 11px; }
+
+     
+    .badge {
+      display: inline-flex; align-items: center; padding: 2px 9px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-day { background: var(--day-bg); color: var(--day-text); border: 1px solid var(--day-border); }
+    .badge-off { background: #F1F3F5; color: #868E96; }
+
+     
+    .cal-stage-list {
+      display: flex; flex-direction: column; gap: 11px; margin-top: 12px;
+    }
+    .cal-stage-item {
+      background: var(--surface-soft); border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 12px; padding: 13px 14px;
+    }
+    .cal-stage-item.past {
+      border-left-color: #CED4DA; opacity: 0.65;
+    }
+    .cal-stage-head {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 5px;
+    }
+    .cal-stage-name { font-weight: 700; color: var(--charcoal); font-size: 14.5px; }
+    .cal-stage-meta {
+      font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 8px;
+    }
+    .cal-msg-details {
+      background: #FFF; border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; margin-bottom: 10px; font-size: 12.5px;
+    }
+    .cal-msg-details summary {
+      cursor: pointer; font-weight: 600; color: var(--primary); list-style: none;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .cal-msg-details summary::-webkit-details-marker { display: none; }
+    .cal-msg-body {
+      margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--border);
+      white-space: pre-wrap; color: var(--text); line-height: 1.55;
+    }
+    .cal-stage-actions {
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+
+    .bulk-bar {
+      background: var(--accent-light); border: 1px solid #C6DAFC;
+      border-radius: 12px; padding: 12px 14px; margin-top: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+
+    .footer-note {
+      text-align: center; font-size: 12px; color: var(--muted);
+      margin-top: 22px; padding: 0 14px;
+    }
+  </style>
+  <script>
+    window.YUNLIN_CONFIG = window.YUNLIN_CONFIG || {};
+    if (!window.YUNLIN_CONFIG.GAS_EXEC_URL) window.YUNLIN_CONFIG.GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbxwdHIAVg4i94VGv2kzGg0ucF8imNygHHe0YGg6SrpU7D4FBBH3_bND7FeQS5zkdNIg/exec";
+    if (!window.YUNLIN_CONFIG.LIFF_ID && "2008684618-La9yGWCX") window.YUNLIN_CONFIG.LIFF_ID = "2008684618-La9yGWCX";
+    if (!window.GAS_EXEC_URL) window.GAS_EXEC_URL = window.YUNLIN_CONFIG.GAS_EXEC_URL;
+  </script>
+</head>
+<body>
+
+  
+  <div id="loadingMask" class="hidden">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <div id="loadingText" style="font-weight:700;color:var(--charcoal);font-size:14px;">載入中...</div>
+    </div>
+  </div>
+
+  
+  <div id="toastBox"></div>
+
+  
+  <header class="hero-header">
+    <div class="hero-inner">
+      <div class="hero-badge-row">
+        <span class="hero-tag">雲林縣榮民服務處｜期程小幫手</span>
+        <span class="noauth-pill">無需登入授權・不留存個資</span>
+      </div>
+      <h1 class="hero-title">加入 Google 行事曆｜業務期程提醒</h1>
+      <p class="hero-sub">填寫您的報名、開訓、完訓或到職日期，自動依國定假日表推算提醒日，一鍵加入個人 Google 行事曆。</p>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    <div class="card">
+      <div id="prefillBanner" class="prefill-banner hidden"></div>
+
+      <h2 class="card-title">1. 選擇辦理業務類別</h2>
+      <p class="card-desc">請先點選業務分區，再選擇您要辦理的補助或服務項目。</p>
+
+      
+      <div id="groupGridWrap" class="group-grid">
+        <button type="button" class="group-btn active" data-group="職業訓練" onclick="selectGroup('職業訓練')">職業訓練</button>
+        <button type="button" class="group-btn" data-group="就學進修" onclick="selectGroup('就學進修')">就學進修</button>
+        <button type="button" class="group-btn" data-group="就業考試" onclick="selectGroup('就業考試')">就業考試</button>
+        <button type="button" class="group-btn" data-group="訓後就業" onclick="selectGroup('訓後就業')">訓後就業</button>
+        <button type="button" class="group-btn" data-group="榮民就業" onclick="selectGroup('榮民就業')">榮民就業</button>
+        <button type="button" class="group-btn" data-group="二類就業" onclick="selectGroup('二類就業')">二類就業</button>
+      </div>
+
+      
+      <div class="field-group">
+        <label class="field-label" for="applyTypeSelect">申請種類<span class="req">*</span></label>
+        <select id="applyTypeSelect" class="select" onchange="onApplyTypeChange()">
+          <option value="">載入業務項目中...</option>
+        </select>
+      </div>
+
+      
+      <div id="officialSchedulePanel" class="sub-panel-coral hidden">
+        <div class="sub-panel-title">
+          <span id="officialPanelTitle">📋 官方公告班隊／考試期程快速帶入</span>
+        </div>
+        <select id="officialScheduleSelect" class="select" onchange="onOfficialScheduleSelect()">
+          <option value="">-- 自行手動選擇日期 --</option>
+        </select>
+        <div id="officialDocLinkWrap" class="hint hidden" style="margin-top:8px;"></div>
+      </div>
+
+      
+      <div id="semesterQuickPanel" class="sub-panel-coral hidden">
+        <div class="sub-panel-title">
+          <span>🎓 學期申請期間快速帶入（大專校院正式學籍）</span>
+          <span class="badge badge-day">最多 3 年／畢業即停</span>
+        </div>
+        <p id="semesterPanelDesc" class="hint" style="margin:0 0 10px;color:#6E4700;">
+          系統已自動往後推算最多 3 年並去除過去日期；請先選擇預計畢業年度，並勾選要加入行事曆的學期：
+        </p>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <span style="font-size:12.5px;font-weight:700;color:#6E4700;">勾選要提醒的補助申請學期（可複選）：</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="selectAllValidSemesters()">全選畢業前學期</button>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="selectOnlyFirstSemester()">僅選最近 1 學期</button>
+          </div>
+        </div>
+
+        <div id="semesterCheckboxList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      
+      <div id="fullTimeWrap" class="field-group hidden">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:var(--surface-soft);padding:10px 12px;border-radius:10px;border:1px solid var(--border);font-weight:700;font-size:13.5px;color:var(--charcoal);">
+          <input type="checkbox" id="isFullTimeChk" onchange="debouncedPreview()">
+          <span>此班隊屬於「全日制」訓練課程（一併產生訓後就業促進津貼提醒）</span>
+        </label>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
+
+      <h2 class="card-title">2. 填寫資訊與基準日期</h2>
+      <p class="card-desc">以下欄位僅用於產生您個人行事曆上的行程內容，不會上傳儲存至伺服器。</p>
+
+      
+      <div class="field-group">
+        <label class="field-label" for="applicantNameInput">您的姓名／稱呼<span class="opt">（選填，代入行事曆內文）</span></label>
+        <input type="text" id="applicantNameInput" class="input" maxlength="30" placeholder="例：王小明" oninput="debouncedPreview()">
+      </div>
+
+      
+      <div class="field-group">
+        <label class="field-label" id="caseNoteLabel" for="caseNoteInput">訓練單位／班名（選填）</label>
+        <input type="text" id="caseNoteInput" class="input" maxlength="80" placeholder="例：雲林堆高機操作班" oninput="debouncedPreview()">
+      </div>
+
+      
+      <div id="graduationYearGroup" class="field-group hidden">
+        <label class="field-label" for="gradRocYearSelect">
+          🎓 預計畢業年度<span class="opt">（選填；正式學籍自動停止畢業後學期）</span>
+        </label>
+        <div class="grad-row">
+          <select id="gradRocYearSelect" class="select" onchange="onGraduationInputChange()"></select>
+          <select id="gradMonthSelect" class="select" onchange="onGraduationInputChange()">
+            <option value="06">6 月畢業</option>
+            <option value="01">1 月畢業</option>
+          </select>
+        </div>
+      </div>
+
+      
+      <div id="dateFieldsWrap"></div>
+
+      <button type="button" class="btn btn-primary btn-block" onclick="runPreviewSchedule(true)">
+        計算提醒日並產生行事曆按鈕
+      </button>
+    </div>
+
+    
+    <div id="calendarResultCard" class="card hidden">
+      <div class="card-title">
+        <span>3. 一鍵加入您的 Google 行事曆</span>
+        <span id="calStageCountBadge" class="badge badge-ok">0 個行程</span>
+      </div>
+      <p class="card-desc">系統已依國定假日表自動將假日提前至前一個上班日，點選各階段按鈕即可直接開啟 Google 行事曆儲存提醒。</p>
+
+      
+      <div id="bulkImportBar" class="bulk-bar hidden">
+        <div style="font-size:13px;color:#174EA6;font-weight:700;">
+          想一次匯入全部階段？支援手機行事曆／Google 行事曆／Outlook
+        </div>
+        <button type="button" class="btn btn-gcal btn-sm" onclick="downloadAllStagesIcs()">
+          📥 下載全部階段 (.ics 檔)
+        </button>
+      </div>
+
+      <div id="calendarStageList" class="cal-stage-list"></div>
+    </div>
+
+    <div class="footer-note">
+      雲林縣榮民服務處｜服務專線：05-5322742（週一至週五 08:00–17:00）
+    </div>
+  </main>
+
+  <script>
+    
+    
+    
+    var DEFAULT_GAS_EXEC_URL = '';
+
+    var GROUP_NOTE_LABELS = {
+      '榮民就業': '入職單位（選填）',
+      '二類就業': '入職單位（選填）',
+      '訓後就業': '入職單位（選填）',
+      '就學進修': '就讀學校（選填）',
+      '就業考試': '考試名稱（選填）',
+      '職業訓練': '訓練單位／班名（選填）'
+    };
+
+    var TYPE_ALIASES = {
+      training:    '會外職訓補助（未申請）',
+      vtc:         '職訓中心自辦/委外課程',
+      education:   '就讀正式學籍（未就讀）',
+      enrolled:    '就讀正式學籍（已就讀）',
+      credit:      '進修大專校院（學分班）',
+      exam:        '就業考試補助',
+      employment:  '榮民就業－已到職',
+      employment2: '二類就業－已到職',
+      posttrain:   '訓後就業'
+    };
+
+    var GROUP_ALIASES = {
+      '1': '榮民就業',
+      '2': '二類就業',
+      '3': '訓後就業',
+      '4': '就學進修',
+      '5': '就業考試',
+      '6': '職業訓練',
+      veteran:   '榮民就業',
+      class2:    '二類就業',
+      posttrain: '訓後就業',
+      study:     '就學進修',
+      exam:      '就業考試',
+      training:  '職業訓練'
+    };
+
+    var state = {
+      selectedGroup: '職業訓練',
+      types: [],
+      officialSchedules: [],
+      upcomingSemesters: [],
+      previewTimer: null,
+      previewSeq: 0,
+      lastSchedule: []
+    };
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeSafeUrl(rawUrl) {
+      var s = String(rawUrl || '').trim();
+      if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+      return '#';
+    }
+
+    function getQueryParam(name) {
+      try {
+        var sp = new URLSearchParams(window.location.search);
+        return (sp.get(name) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function getGasExecUrl() {
+      var q = getQueryParam('gasUrl') || getQueryParam('api');
+      if (q) return q;
+      var cfg = window.YUNLIN_CONFIG || window.PORTAL_CONFIG || window.APP_CONFIG || window.GAS_CONFIG || window.CONFIG || {};
+      var fromCfg = cfg.GAS_EXEC_URL || cfg.GAS_API_URL || cfg.GAS_URL || cfg.WEB_APP_URL || cfg.gasUrl || cfg.apiUrl || cfg.execUrl || '';
+      if (fromCfg) return fromCfg;
+      if (typeof GAS_EXEC_URL !== 'undefined' && GAS_EXEC_URL) return GAS_EXEC_URL;
+      if (typeof GAS_API_URL !== 'undefined' && GAS_API_URL) return GAS_API_URL;
+      try {
+        var saved = localStorage.getItem('YUNLIN_GAS_EXEC_URL') || '';
+        if (saved && /^https:\/\/script\.google\.com\//i.test(saved.trim())) return saved.trim();
+      } catch (e) {}
+      return window.GAS_EXEC_URL || window.GAS_API_URL || DEFAULT_GAS_EXEC_URL || '';
+    }
+
+    function setLoading(show, text) {
+      var mask = document.getElementById('loadingMask');
+      var txt = document.getElementById('loadingText');
+      if (text) txt.textContent = text;
+      if (show) mask.classList.remove('hidden');
+      else mask.classList.add('hidden');
+    }
+
+    function showToast(msg, type) {
+      var box = document.getElementById('toastBox');
+      var el = document.createElement('div');
+      el.className = 'toast ' + (type || '');
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 3200);
+    }
+
+    function postPublicApi(action, extraPayload, onSuccess, onFailure) {
+      var gasUrl = getGasExecUrl();
+      if (!gasUrl) {
+        var err = new Error('尚未於 config.js 設定 GAS_EXEC_URL');
+        if (onFailure) onFailure(err);
+        else showToast(err.message, 'err');
+        return;
+      }
+
+      fetch(gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ liffApi: true, action: action }, extraPayload || {}))
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) { if (onSuccess) onSuccess(data); })
+        .catch(function (err) {
+          if (onFailure) onFailure(err);
+          else showToast('連線異常：' + (err.message || err), 'err');
+        });
+    }
+
+    
+    function initCalendarPage() {
+      buildGraduationAndSemesterOptions();
+      setLoading(true, '載入業務期程規則中...');
+      postPublicApi('getTypes', {}, function (res) {
+        setLoading(false);
+        if (!res || !res.ok) {
+          showToast((res && res.message) || '載入業務規則失敗', 'err');
+          return;
+        }
+        state.types = ensureFormalDegreeTypes(res.types || []);
+        state.officialSchedules = res.officialSchedules || [];
+        applyUrlPrefillParams();
+      }, function (err) {
+        setLoading(false);
+        showToast('無法連線至規則伺服器：' + (err.message || err), 'err');
+      });
+    }
+
+    function ensureFormalDegreeTypes(typesList) {
+      var arr = Array.isArray(typesList) ? typesList.slice() : [];
+      var unread = arr.find(function (t) { return t.applyType === '就讀正式學籍（未就讀）'; });
+      if (unread) {
+        var hasRegEnd = (unread.dateFields || []).some(function (f) { return f.key === 'regEnd'; });
+        if (!hasRegEnd) {
+          unread.dateFields = [
+            { key: 'regEnd', label: '學校報名截止日', optional: true },
+            { key: 'subsidyStart', label: '申請補助開始日', optional: false },
+            { key: 'subsidyEnd', label: '申請補助截止日', optional: false }
+          ];
+        }
+      } else {
+        arr.push({
+          applyType: '就讀正式學籍（未就讀）',
+          liffGroup: '就學進修',
+          noteExample: '例：國立雲林科技大學',
+          dateFields: [
+            { key: 'regEnd', label: '學校報名截止日', optional: true },
+            { key: 'subsidyStart', label: '申請補助開始日', optional: false },
+            { key: 'subsidyEnd', label: '申請補助截止日', optional: false }
+          ]
+        });
+      }
+
+      var enrolled = arr.find(function (t) { return t.applyType === '就讀正式學籍（已就讀）'; });
+      if (!enrolled) {
+        arr.push({
+          applyType: '就讀正式學籍（已就讀）',
+          liffGroup: '就學進修',
+          noteExample: '例：國立雲林科技大學（已就讀）',
+          dateFields: [
+            { key: 'subsidyStart', label: '申請補助開始日', optional: false },
+            { key: 'subsidyEnd', label: '申請補助截止日', optional: false }
+          ]
+        });
+      } else {
+        enrolled.dateFields = (enrolled.dateFields || []).filter(function (f) { return f.key !== 'regEnd'; });
+      }
+      return arr;
+    }
+
+    function applyUrlPrefillParams() {
+      var sp = new URLSearchParams(window.location.search || '');
+      var p = {
+        type:      (sp.get('type') || '').trim(),
+        group:     (sp.get('group') || '').trim(),
+        name:      (sp.get('name') || '').trim(),
+        note:      (sp.get('note') || sp.get('course') || sp.get('className') || '').trim(),
+        regStart:  (sp.get('regStart') || '').trim(),
+        regEnd:    (sp.get('regEnd') || '').trim(),
+        startDate: (sp.get('startDate') || '').trim(),
+        endDate:   (sp.get('endDate') || '').trim(),
+        gradYear:  (sp.get('gradYear') || '').trim(),
+        ft:        (sp.get('ft') || '').trim()
+      };
+
+      var initGroup = '';
+      var initType = '';
+      if (p.type) {
+        var aliasTarget = TYPE_ALIASES[p.type.toLowerCase()] || p.type;
+        var foundT = state.types.find(function (t) { return t.applyType === aliasTarget; }) ||
+          state.types.find(function (t) { return t.applyType.indexOf(aliasTarget) !== -1; });
+        if (foundT) {
+          initType = foundT.applyType;
+          initGroup = foundT.liffGroup;
+        }
+      } else if (p.group) {
+        initGroup = GROUP_ALIASES[p.group.toLowerCase()] || p.group;
+      }
+
+      selectGroup(initGroup || '職業訓練', initType);
+
+      var summary = [];
+      if (p.name) {
+        document.getElementById('applicantNameInput').value = p.name.slice(0, 30);
+        summary.push('姓名：' + p.name.slice(0, 30));
+      }
+      if (p.note) {
+        document.getElementById('caseNoteInput').value = p.note.slice(0, 80);
+        summary.push('項目／班名：' + p.note.slice(0, 80));
+      }
+      if (p.gradYear && /^\d{2,3}$/.test(p.gradYear)) {
+        var gSel = document.getElementById('gradRocYearSelect');
+        if (gSel && Array.from(gSel.options).some(function (o) { return o.value === p.gradYear; })) {
+          gSel.value = p.gradYear;
+          onGraduationInputChange();
+        }
+      }
+      if (p.ft === '1' || p.ft === 'true' || p.ft === '是') {
+        document.getElementById('isFullTimeChk').checked = true;
+      }
+
+      var dateFilled = false;
+      ['regStart', 'regEnd', 'startDate', 'endDate'].forEach(function (k) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(p[k] || '')) {
+          if (setDateInputValue(k, p[k])) dateFilled = true;
+        }
+      });
+
+      if (summary.length > 0) {
+        var banner = document.getElementById('prefillBanner');
+        banner.innerHTML =
+          '<div style="font-weight:700;margin-bottom:2px;">✅ 已自動帶入您的登記資訊</div>' +
+          '<div>' + escapeHtml(summary.join(' ｜ ')) + '</div>' +
+          '<div style="font-size:12px;margin-top:2px;">確認下方日期後，即可直接點選按鈕將提醒加入您的 Google 行事曆。</div>';
+        banner.classList.remove('hidden');
+      }
+
+      if (dateFilled) runPreviewSchedule(false);
+    }
+
+    
+    function selectGroup(groupName, preferredApplyType) {
+      state.selectedGroup = groupName;
+      document.querySelectorAll('#groupGridWrap .group-btn').forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-group') === groupName);
+      });
+
+      document.getElementById('caseNoteLabel').textContent = GROUP_NOTE_LABELS[groupName] || '案件備註（選填）';
+
+      var sel = document.getElementById('applyTypeSelect');
+      var scoped = state.types.filter(function (t) { return t.liffGroup === groupName; });
+      sel.innerHTML = '<option value="">-- 請選擇申請種類 --</option>';
+      scoped.forEach(function (t) {
+        var opt = document.createElement('option');
+        opt.value = t.applyType;
+        opt.textContent = String(t.applyType || '').replace(/[（(]共\s*\d+\s*階段提醒[)）]/g, '').trim();
+        sel.appendChild(opt);
+      });
+
+      if (preferredApplyType && scoped.some(function (t) { return t.applyType === preferredApplyType; })) {
+        sel.value = preferredApplyType;
+      } else if (scoped.length === 1) {
+        sel.value = scoped[0].applyType;
+      }
+      onApplyTypeChange();
+    }
+
+    function onApplyTypeChange() {
+      var applyType = document.getElementById('applyTypeSelect').value;
+      var found = state.types.find(function (t) { return t.applyType === applyType; });
+
+      var offPanel = document.getElementById('officialSchedulePanel');
+      var semPanel = document.getElementById('semesterQuickPanel');
+      var ftWrap = document.getElementById('fullTimeWrap');
+      var gradGroup = document.getElementById('graduationYearGroup');
+      var dateWrap = document.getElementById('dateFieldsWrap');
+      var resultCard = document.getElementById('calendarResultCard');
+
+      state.lastSchedule = [];
+      dateWrap.innerHTML = '';
+      resultCard.classList.add('hidden');
+      offPanel.classList.add('hidden');
+      semPanel.classList.add('hidden');
+      ftWrap.classList.add('hidden');
+      document.getElementById('officialDocLinkWrap').classList.add('hidden');
+
+      gradGroup.classList.toggle('hidden', state.selectedGroup !== '就學進修');
+
+      if (!found) return;
+
+      if (found.noteExample) {
+        document.getElementById('caseNoteInput').placeholder = found.noteExample;
+      }
+
+      if (applyType.indexOf('職訓中心') !== -1) {
+        ftWrap.classList.remove('hidden');
+      }
+
+      var matchingSch = state.officialSchedules.filter(function (s) {
+        return s.status !== '停用' && s.applyType === applyType;
+      });
+      if (matchingSch.length > 0) {
+        var offSel = document.getElementById('officialScheduleSelect');
+        offSel.innerHTML = '<option value="">-- 點此選擇官方公告班隊／期程（共 ' + matchingSch.length + ' 筆） --</option>';
+        matchingSch.forEach(function (s) {
+          var opt = document.createElement('option');
+          opt.value = s.scheduleId;
+          opt.textContent = s.name + (s.startDate ? ('｜開訓/考試 ' + s.startDate) : '');
+          offSel.appendChild(opt);
+        });
+        document.getElementById('officialPanelTitle').textContent = '📋 官方公告期程快速帶入（' + matchingSch.length + ' 筆）';
+        offPanel.classList.remove('hidden');
+      }
+
+      var isEnrolledDegree = applyType.indexOf('已就讀') !== -1;
+      var fields = (found.dateFields || [{ key: 'startDate', label: '基準日期', optional: false }]).filter(function (f) {
+        if (isEnrolledDegree && f.key === 'regEnd') return false;
+        return true;
+      });
+      fields.forEach(function (f) {
+        var div = document.createElement('div');
+        div.className = 'field-group';
+        div.innerHTML =
+          '<label class="field-label" for="calDate_' + escapeHtml(f.key) + '">' +
+            escapeHtml(f.label) +
+            (f.optional ? '<span class="opt">（選填）</span>' : '<span class="req">*</span>') +
+          '</label>' +
+          '<input type="date" id="calDate_' + escapeHtml(f.key) + '" class="input cal-date-inp" ' +
+            'data-key="' + escapeHtml(f.key) + '" onchange="debouncedPreview()">';
+        dateWrap.appendChild(div);
+      });
+
+      if (applyType.indexOf('正式學籍') !== -1) {
+        semPanel.classList.remove('hidden');
+        var gradSel = document.getElementById('gradRocYearSelect');
+        if (gradSel && !gradSel.value) {
+          var defRoc = String(new Date().getFullYear() - 1911 + 2);
+          if (Array.from(gradSel.options).some(function (o) { return o.value === defRoc; })) {
+            gradSel.value = defRoc;
+          }
+        }
+        renderSemesterCheckboxes();
+        selectOnlyFirstSemester();
+      }
+    }
+
+    function onOfficialScheduleSelect() {
+      var schId = document.getElementById('officialScheduleSelect').value;
+      var docWrap = document.getElementById('officialDocLinkWrap');
+      docWrap.classList.add('hidden');
+      if (!schId) return;
+
+      var found = state.officialSchedules.find(function (s) { return s.scheduleId === schId; });
+      if (!found) return;
+
+      setDateInputValue('regStart', found.regStart);
+      setDateInputValue('regEnd', found.regEnd);
+      setDateInputValue('startDate', found.startDate);
+      setDateInputValue('endDate', found.endDate);
+      if (found.isFullTime === '是') document.getElementById('isFullTimeChk').checked = true;
+      if (found.name) document.getElementById('caseNoteInput').value = found.name;
+
+      var safeHref = sanitizeSafeUrl(found.docUrl);
+      if (found.docUrl && safeHref !== '#') {
+        docWrap.innerHTML = '📎 官方簡章／公告：<a href="' + escapeHtml(safeHref) + '" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700;">點此開啟簡章網頁</a>';
+        docWrap.classList.remove('hidden');
+      }
+      runPreviewSchedule(false);
+    }
+
+    function getTodayIsoLocal() {
+      var d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function buildGraduationAndSemesterOptions() {
+      var gradYearSel = document.getElementById('gradRocYearSelect');
+      var todayIso = getTodayIsoLocal();
+      var nowYear = new Date().getFullYear();
+      var nowRoc = nowYear - 1911;
+
+      if (gradYearSel) {
+        gradYearSel.innerHTML = '<option value="">-- 請選擇預計畢業年度 --</option>';
+        for (var r = nowRoc; r <= nowRoc + 8; r++) {
+          var w = r + 1911;
+          var opt = document.createElement('option');
+          opt.value = String(r);
+          opt.textContent = '民國 ' + r + ' 年畢業（' + w + ' 年）';
+          gradYearSel.appendChild(opt);
+        }
+      }
+
+      var candidates = [];
+      for (var y = nowYear; y <= nowYear + 4; y++) {
+        candidates.push({
+          id: 'SEM_' + (y - 1912) + '_2',
+          label: (y - 1912) + '學年第2學期',
+          fullText: (y - 1912) + ' 學年第 2 學期（' + y + '/02/01 ～ ' + y + '/03/15）',
+          subsidyStart: y + '-02-01',
+          subsidyEnd: y + '-03-15'
+        });
+        candidates.push({
+          id: 'SEM_' + (y - 1911) + '_1',
+          label: (y - 1911) + '學年第1學期',
+          fullText: (y - 1911) + ' 學年第 1 學期（' + y + '/09/01 ～ ' + y + '/10/15）',
+          subsidyStart: y + '-09-01',
+          subsidyEnd: y + '-10-15'
+        });
+      }
+
+      state.upcomingSemesters = candidates.filter(function (c) { return c.subsidyEnd >= todayIso; }).slice(0, 6);
+      renderSemesterCheckboxes();
+    }
+
+    function getSelectedGraduationYm() {
+      if (state.selectedGroup !== '就學進修') return '';
+      var rocEl = document.getElementById('gradRocYearSelect');
+      var moEl = document.getElementById('gradMonthSelect');
+      var roc = rocEl ? String(rocEl.value || '').trim() : '';
+      if (!/^\d{2,3}$/.test(roc)) return '';
+      var wYear = Number(roc) + 1911;
+      var mo = (moEl && /^\d{2}$/.test(moEl.value)) ? moEl.value : '06';
+      return wYear + '-' + mo;
+    }
+
+    function renderSemesterCheckboxes(preserveCheckedMap) {
+      var listWrap = document.getElementById('semesterCheckboxList');
+      if (!listWrap) return;
+
+      var gradYm = getSelectedGraduationYm();
+      var prevChecked = preserveCheckedMap || {};
+      if (!preserveCheckedMap) {
+        document.querySelectorAll('.sem-multi-chk').forEach(function (el) {
+          prevChecked[el.getAttribute('data-id')] = el.checked;
+        });
+      }
+
+      listWrap.innerHTML = '';
+      (state.upcomingSemesters || []).forEach(function (sem, idx) {
+        var isAfterGrad = gradYm && (sem.subsidyStart.slice(0, 7) > gradYm);
+        var isChecked = !isAfterGrad && (prevChecked[sem.id] !== undefined ? prevChecked[sem.id] : idx === 0);
+
+        var row = document.createElement('label');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:9px;background:' +
+          (isAfterGrad ? '#F3F4F6' : (isChecked ? '#FFFFFF' : 'rgba(255,255,255,0.65)')) +
+          ';border:1.5px solid ' + (isAfterGrad ? '#E5E7EB' : (isChecked ? '#E09F3E' : '#F2D388')) +
+          ';cursor:' + (isAfterGrad ? 'not-allowed' : 'pointer') + ';opacity:' + (isAfterGrad ? '0.6' : '1') + ';font-size:13.5px;';
+
+        row.innerHTML =
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<input type="checkbox" class="sem-multi-chk" data-id="' + escapeHtml(sem.id) + '" ' +
+              'data-label="' + escapeHtml(sem.label) + '" ' +
+              'data-start="' + escapeHtml(sem.subsidyStart) + '" ' +
+              'data-end="' + escapeHtml(sem.subsidyEnd) + '" ' +
+              (isChecked ? 'checked ' : '') +
+              (isAfterGrad ? 'disabled ' : '') +
+              'onchange="onSemesterCheckChange()" style="width:16px;height:16px;">' +
+            '<span style="font-weight:700;color:var(--charcoal);">' + escapeHtml(sem.fullText) + '</span>' +
+          '</div>' +
+          (isAfterGrad
+            ? '<span class="badge badge-off">畢業後停止</span>'
+            : (isChecked ? '<span class="badge badge-ok">已勾選</span>' : '<span class="badge badge-day">可勾選</span>'));
+
+        listWrap.appendChild(row);
+      });
+    }
+
+    function onGraduationInputChange() {
+      var applyType = document.getElementById('applyTypeSelect').value || '';
+      if (applyType.indexOf('正式學籍') !== -1) {
+        var gradYm = getSelectedGraduationYm();
+        var map = {};
+        (state.upcomingSemesters || []).forEach(function (sem) {
+          map[sem.id] = !(gradYm && sem.subsidyStart.slice(0, 7) > gradYm);
+        });
+        renderSemesterCheckboxes(map);
+        syncSemesterDatesAndPreview();
+      } else {
+        debouncedPreview();
+      }
+    }
+
+    function selectAllValidSemesters() {
+      var gradYm = getSelectedGraduationYm();
+      var map = {};
+      (state.upcomingSemesters || []).forEach(function (sem) {
+        map[sem.id] = !(gradYm && sem.subsidyStart.slice(0, 7) > gradYm);
+      });
+      renderSemesterCheckboxes(map);
+      syncSemesterDatesAndPreview();
+    }
+
+    function selectOnlyFirstSemester() {
+      var gradYm = getSelectedGraduationYm();
+      var picked = false;
+      var map = {};
+      (state.upcomingSemesters || []).forEach(function (sem) {
+        var isAfterGrad = gradYm && sem.subsidyStart.slice(0, 7) > gradYm;
+        if (!isAfterGrad && !picked) { map[sem.id] = true; picked = true; }
+        else map[sem.id] = false;
+      });
+      renderSemesterCheckboxes(map);
+      syncSemesterDatesAndPreview();
+    }
+
+    function onSemesterCheckChange() {
+      renderSemesterCheckboxes();
+      syncSemesterDatesAndPreview();
+    }
+
+    function collectSelectedSemesters() {
+      var applyType = document.getElementById('applyTypeSelect').value || '';
+      if (applyType.indexOf('正式學籍') === -1) return [];
+      var list = [];
+      document.querySelectorAll('.sem-multi-chk').forEach(function (chk) {
+        if (chk.checked && !chk.disabled) {
+          list.push({
+            id: chk.getAttribute('data-id') || '',
+            label: chk.getAttribute('data-label') || '',
+            subsidyStart: chk.getAttribute('data-start') || '',
+            subsidyEnd: chk.getAttribute('data-end') || ''
+          });
+        }
+      });
+      return list;
+    }
+
+    function syncSemesterDatesAndPreview() {
+      var checked = collectSelectedSemesters();
+      if (checked.length > 0) {
+        setDateInputValue('subsidyStart', checked[0].subsidyStart);
+        setDateInputValue('subsidyEnd', checked[0].subsidyEnd);
+        runPreviewSchedule(false);
+      }
+    }
+
+    function setDateInputValue(key, val) {
+      var el = document.getElementById('calDate_' + key);
+      if (el && /^\d{4}-\d{2}-\d{2}$/.test(String(val || ''))) {
+        el.value = val;
+        return true;
+      }
+      return false;
+    }
+
+    function collectInputDates() {
+      var dates = {};
+      document.querySelectorAll('.cal-date-inp').forEach(function (inp) {
+        var k = inp.getAttribute('data-key');
+        var v = String(inp.value || '').trim();
+        if (k && /^\d{4}-\d{2}-\d{2}$/.test(v)) dates[k] = v;
+      });
+      return dates;
+    }
+
+    
+    function debouncedPreview() {
+      clearTimeout(state.previewTimer);
+      state.previewTimer = setTimeout(function () {
+        var dates = collectInputDates();
+        var sems = collectSelectedSemesters();
+        if ((Object.keys(dates).length > 0 || sems.length > 0) && document.getElementById('applyTypeSelect').value) {
+          runPreviewSchedule(false);
+        }
+      }, 350);
+    }
+
+    function runPreviewSchedule(scrollToResult) {
+      var applyType = document.getElementById('applyTypeSelect').value;
+      var dates = collectInputDates();
+      var selectedSemesters = collectSelectedSemesters();
+      var graduationYm = getSelectedGraduationYm();
+
+      if (!applyType) {
+        if (scrollToResult) showToast('請先選擇申請種類', 'err');
+        return;
+      }
+      if (!Object.keys(dates).length && !selectedSemesters.length) {
+        if (scrollToResult) showToast('請至少填寫一個基準日期', 'err');
+        return;
+      }
+
+      var seq = ++state.previewSeq;
+      var card = document.getElementById('calendarResultCard');
+      var listEl = document.getElementById('calendarStageList');
+      card.classList.remove('hidden');
+      listEl.innerHTML = '<div class="hint">正在依國定假日表試算提醒日期與內容...</div>';
+
+      postPublicApi('preview', {
+        applyType: applyType,
+        dates: dates,
+        selectedSemesters: selectedSemesters,
+        graduationYm: graduationYm,
+        applicantName: (document.getElementById('applicantNameInput').value || '').trim(),
+        caseNote: (document.getElementById('caseNoteInput').value || '').trim(),
+        isFullTime: document.getElementById('isFullTimeChk').checked
+      }, function (res) {
+        if (seq !== state.previewSeq) return;
+        if (!res || !res.ok || !res.schedule || !res.schedule.length) {
+          state.lastSchedule = [];
+          document.getElementById('bulkImportBar').classList.add('hidden');
+          document.getElementById('calStageCountBadge').textContent = '0 個行程';
+          listEl.innerHTML = '<div class="hint" style="color:var(--err-text);">目前填入的日期尚無對應提醒階段，請確認日期是否完整。</div>';
+          return;
+        }
+        state.lastSchedule = res.schedule;
+        renderCalendarStages(res.schedule);
+        if (scrollToResult) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
+
+    function buildStageEventMeta(st) {
+      var applyType = document.getElementById('applyTypeSelect').value || '業務提醒';
+      var caseNote = (document.getElementById('caseNoteInput').value || '').trim();
+      var titleCore = st.cardTitle || (applyType + '｜' + st.stageName);
+      var title = '【雲林榮服處】' + titleCore + (caseNote ? ('（' + caseNote + '）') : '');
+      var details = st.messageText || (
+        '【' + titleCore + '】\n' +
+        '業務種類：' + applyType + '\n' +
+        (caseNote ? ('單位／備註：' + caseNote + '\n') : '') +
+        '提醒階段：' + (st.stageName || '') + '\n' +
+        (st.baseDate ? ('基準日期：' + st.baseDate + '\n') : '') +
+        (st.deadlineDate && st.deadlineDate !== st.baseDate ? ('截止日期：' + st.deadlineDate + '\n') : '') +
+        '\n雲林縣榮服處洽詢專線：05-5322742（週一至週五 08:00–17:00）'
+      );
+      var hh = String(st.sendHour || '09').replace(/\D/g, '').padStart(2, '0');
+      var compact = String(st.remindDate || '').replace(/-/g, '');
+      return {
+        title: title,
+        details: details,
+        location: '雲林縣榮民服務處（05-5322742）',
+        startStamp: compact + 'T' + hh + '0000',
+        endStamp: compact + 'T' + hh + '3000'
+      };
+    }
+
+    function buildGoogleCalendarUrl(st) {
+      var meta = buildStageEventMeta(st);
+      var safeDetails = meta.details.length > 950 ? (meta.details.slice(0, 945) + '...') : meta.details;
+      var params = [
+        'action=TEMPLATE',
+        'text=' + encodeURIComponent(meta.title),
+        'dates=' + encodeURIComponent(meta.startStamp + '/' + meta.endStamp),
+        'details=' + encodeURIComponent(safeDetails),
+        'location=' + encodeURIComponent(meta.location),
+        'ctz=Asia/Taipei'
+      ];
+      return 'https://calendar.google.com/calendar/render?' + params.join('&');
+    }
+
+    function renderCalendarStages(scheduleList) {
+      var listEl = document.getElementById('calendarStageList');
+      var bulkBar = document.getElementById('bulkImportBar');
+      var badge = document.getElementById('calStageCountBadge');
+      listEl.innerHTML = '';
+
+      var futureStages = (scheduleList || []).filter(function (s) { return !s.isPast; });
+      badge.textContent = futureStages.length + ' 個可加入行程';
+      bulkBar.classList.toggle('hidden', futureStages.length < 2);
+
+      (scheduleList || []).forEach(function (st, idx) {
+        var meta = buildStageEventMeta(st);
+        var gcalUrl = buildGoogleCalendarUrl(st);
+        var div = document.createElement('div');
+        div.className = 'cal-stage-item' + (st.isPast ? ' past' : '');
+
+        div.innerHTML =
+          '<div class="cal-stage-head">' +
+            '<span class="cal-stage-name">' + escapeHtml(st.stageName) + '</span>' +
+            '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+              (st.wasShifted ? '<span class="badge badge-warn">遇假日提前</span>' : '') +
+              (st.isPast
+                ? '<span class="badge badge-off">日期已過</span>'
+                : '<span class="badge badge-ok">提醒：' + escapeHtml(st.remindDate) + ' ' + escapeHtml(st.sendHour || '09') + ':00</span>') +
+            '</div>' +
+          '</div>' +
+          '<div class="cal-stage-meta">' +
+            (st.baseDate ? ('<span>基準日：' + escapeHtml(st.baseDate) + '</span>') : '') +
+            (st.deadlineDate && st.deadlineDate !== st.baseDate ? ('<span style="color:#C93535;font-weight:700;">截止日：' + escapeHtml(st.deadlineDate) + '</span>') : '') +
+          '</div>' +
+          '<details class="cal-msg-details">' +
+            '<summary><span>檢視行事曆提醒內容</span><span>展開 ▾</span></summary>' +
+            '<div class="cal-msg-body">' + escapeHtml(meta.details) + '</div>' +
+          '</details>' +
+          '<div class="cal-stage-actions">' +
+            '<a href="' + escapeHtml(gcalUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-gcal btn-sm" style="flex:1;" onclick="markStageAdded(this)">➕ 加入 Google 行事曆</a>' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="copyStageText(' + idx + ')">複製內容</button>' +
+          '</div>';
+
+        listEl.appendChild(div);
+      });
+    }
+
+    function markStageAdded(linkEl) {
+      if (!linkEl) return;
+      linkEl.classList.add('added');
+      linkEl.textContent = '✓ 已開啟 Google 行事曆（可再次點擊）';
+    }
+
+    function copyStageText(idx) {
+      var st = state.lastSchedule[idx];
+      if (!st) return;
+      var meta = buildStageEventMeta(st);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(meta.details).then(function () {
+          showToast('已複製提醒內容', 'ok');
+        }).catch(function () {
+          showToast('請展開上方內容手動複製', 'err');
+        });
+      }
+    }
+
+    
+    function escapeIcsText(str) {
+      return String(str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r\n|\r|\n/g, '\\n');
+    }
+
+    function downloadAllStagesIcs() {
+      var targets = (state.lastSchedule || []).filter(function (s) { return !s.isPast; });
+      if (!targets.length) {
+        targets = state.lastSchedule || [];
+      }
+      if (!targets.length) {
+        showToast('目前沒有可匯出的提醒階段', 'err');
+        return;
+      }
+
+      var nowUtc = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+      var lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Yunlin VAC//Reminder Calendar//ZH',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        'X-WR-CALNAME:雲林縣榮服處業務期程提醒',
+        'X-WR-TIMEZONE:Asia/Taipei'
+      ];
+
+      targets.forEach(function (st, i) {
+        var meta = buildStageEventMeta(st);
+        var uid = 'yunlin-vac-' + Date.now() + '-' + i + '@yunlin-vac-portal.pages.dev';
+        lines.push('BEGIN:VEVENT');
+        lines.push('UID:' + uid);
+        lines.push('DTSTAMP:' + nowUtc);
+        lines.push('DTSTART;TZID=Asia/Taipei:' + meta.startStamp);
+        lines.push('DTEND;TZID=Asia/Taipei:' + meta.endStamp);
+        lines.push('SUMMARY:' + escapeIcsText(meta.title));
+        lines.push('DESCRIPTION:' + escapeIcsText(meta.details));
+        lines.push('LOCATION:' + escapeIcsText(meta.location));
+        lines.push('BEGIN:VALARM');
+        lines.push('TRIGGER:PT0M');
+        lines.push('ACTION:DISPLAY');
+        lines.push('DESCRIPTION:' + escapeIcsText(meta.title));
+        lines.push('END:VALARM');
+        lines.push('END:VEVENT');
+      });
+
+      lines.push('END:VCALENDAR');
+
+      var blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var applyType = (document.getElementById('applyTypeSelect').value || '期程提醒').replace(/[\\/:*?"<>|]/g, '');
+      a.href = url;
+      a.download = '雲林榮服處_' + applyType + '_期程提醒.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      showToast('已下載 ' + targets.length + ' 個提醒階段（.ics），點開檔案即可一次匯入行事曆！', 'ok');
+    }
+
+    window.addEventListener('DOMContentLoaded', initCalendarPage);
+  </script>
+</body>
+</html>
