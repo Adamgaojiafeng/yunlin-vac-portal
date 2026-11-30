@@ -179,6 +179,12 @@
     }
 
      
+    .prefill-banner {
+      background: var(--ok-bg); border: 1px solid #B7E4C7; color: var(--ok-text);
+      border-radius: 12px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px;
+    }
+
+     
     .group-grid {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
       margin-bottom: 14px;
@@ -222,6 +228,9 @@
     .hint {
       font-size: 12.5px; color: var(--muted); margin-top: 5px;
     }
+    .grad-row {
+      display: grid; grid-template-columns: 1fr 125px; gap: 8px;
+    }
 
      
     .sub-panel {
@@ -234,7 +243,7 @@
     }
     .sub-panel-title {
       font-size: 13.5px; font-weight: 700; color: var(--teal);
-      margin: 0 0 6px; display: flex; align-items: center; justify-content: space-between;
+      margin: 0 0 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
     }
     .sub-panel-coral .sub-panel-title { color: var(--day-text); }
     .vtc-row {
@@ -267,17 +276,11 @@
       box-shadow: 0 4px 14px rgba(255, 107, 107, 0.25);
     }
     .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
-    .btn-teal {
-      background: var(--teal); color: #FFF;
-    }
+    .btn-teal { background: var(--teal); color: #FFF; }
     .btn-teal:hover:not(:disabled) { background: var(--teal-dark); }
-    .btn-outline {
-      background: #FFF; color: var(--charcoal); border-color: var(--border);
-    }
+    .btn-outline { background: #FFF; color: var(--charcoal); border-color: var(--border); }
     .btn-outline:hover:not(:disabled) { background: var(--surface-soft); border-color: #D0D5DD; }
-    .btn-danger {
-      background: var(--err-bg); color: var(--err-text); border-color: #FAD1D1;
-    }
+    .btn-danger { background: var(--err-bg); color: var(--err-text); border-color: #FAD1D1; }
     .btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
     .btn-block { width: 100%; padding: 13px 18px; font-size: 15.5px; border-radius: 12px; }
 
@@ -335,6 +338,12 @@
       margin-top: 22px; padding: 0 14px;
     }
   </style>
+  <script>
+    window.YUNLIN_CONFIG = window.YUNLIN_CONFIG || {};
+    if (!window.YUNLIN_CONFIG.GAS_EXEC_URL) window.YUNLIN_CONFIG.GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbxwdHIAVg4i94VGv2kzGg0ucF8imNygHHe0YGg6SrpU7D4FBBH3_bND7FeQS5zkdNIg/exec";
+    if (!window.YUNLIN_CONFIG.LIFF_ID && "2008684618-La9yGWCX") window.YUNLIN_CONFIG.LIFF_ID = "2008684618-La9yGWCX";
+    if (!window.GAS_EXEC_URL) window.GAS_EXEC_URL = window.YUNLIN_CONFIG.GAS_EXEC_URL;
+  </script>
 </head>
 <body>
 
@@ -398,6 +407,9 @@
 
       
       <div id="registerFormCard" class="card">
+        
+        <div id="prefillBanner" class="prefill-banner hidden"></div>
+
         <h2 class="card-title">1. 選擇辦理業務類別</h2>
         <p class="card-desc">請先點選業務分區，再選擇您要辦理的補助或服務項目。</p>
 
@@ -460,16 +472,11 @@
             <span class="badge badge-day">最多 3 年／畢業即停</span>
           </div>
           <p id="semesterPanelDesc" class="hint" style="margin:0 0 10px;color:#6E4700;">
-            系統已自動依申請當下時間往後推算最多 3 年並去除過去日期；請選擇預計畢業時間，並勾選要提醒的學期（可重複勾選，畢業後即自動停止）：
+            系統已依申請當下自動往後推算最多 3 年並去除過去日期；請先選擇預計畢業年度，並勾選要提醒的學期：
           </p>
 
-          <div class="field-group" style="margin-bottom:10px;">
-            <label class="field-label" for="graduationYmSelect" style="font-size:12.5px;color:#6E4700;">預計畢業學年度／時間（提醒至畢業後即停止）</label>
-            <select id="graduationYmSelect" class="select" onchange="onGraduationYmChange()"></select>
-          </div>
-
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-            <span style="font-size:12.5px;font-weight:700;color:#6E4700;">勾選要提醒的補助申請學期（可複選，最多 3 年）：</span>
+            <span style="font-size:12.5px;font-weight:700;color:#6E4700;">勾選要提醒的補助申請學期（可複選）：</span>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="selectAllValidSemesters()">全選畢業前學期</button>
               <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="selectOnlyFirstSemester()">僅選最近 1 學期</button>
@@ -502,6 +509,21 @@
         <div class="field-group">
           <label class="field-label" id="caseNoteLabel" for="caseNoteInput">訓練單位（選填）</label>
           <input type="text" id="caseNoteInput" class="input" maxlength="80" placeholder="例：雲林堆高機操作班">
+        </div>
+
+        
+        <div id="graduationYearGroup" class="field-group hidden">
+          <label class="field-label" for="gradRocYearSelect">
+            🎓 預計畢業年度<span id="gradReqMark" class="opt">（選填）</span>
+          </label>
+          <div class="grad-row">
+            <select id="gradRocYearSelect" class="select" onchange="onGraduationInputChange()"></select>
+            <select id="gradMonthSelect" class="select" onchange="onGraduationInputChange()">
+              <option value="06">6 月畢業</option>
+              <option value="01">1 月畢業</option>
+            </select>
+          </div>
+          <div id="gradYearHint" class="hint">一般應屆畢業請選「6 月畢業」；正式學籍提醒會於畢業後自動停止，並於後台記錄您的畢業年度。</div>
         </div>
 
         
@@ -556,6 +578,7 @@
     
     var DEFAULT_GAS_EXEC_URL = '';
     var DEFAULT_LIFF_ID = '';
+    var SESSION_PARAM_KEY = 'PENDING_LIFF_PREFILL_V75';
 
     var GROUP_NOTE_LABELS = {
       '榮民就業': '入職單位（選填）',
@@ -563,7 +586,34 @@
       '訓後就業': '入職單位（選填）',
       '就學進修': '就讀學校（選填）',
       '就業考試': '考試名稱（選填）',
-      '職業訓練': '訓練單位（選填）'
+      '職業訓練': '訓練單位／班名（選填）'
+    };
+
+    var TYPE_ALIASES = {
+      training:    '會外職訓補助（未申請）',
+      vtc:         '職訓中心自辦/委外課程',
+      education:   '就讀正式學籍（未就讀）',
+      enrolled:    '就讀正式學籍（已就讀）',
+      credit:      '進修大專校院（學分班）',
+      exam:        '就業考試補助',
+      employment:  '榮民就業－已到職',
+      employment2: '二類就業－已到職',
+      posttrain:   '訓後就業'
+    };
+
+    var GROUP_ALIASES = {
+      '1': '榮民就業',
+      '2': '二類就業',
+      '3': '訓後就業',
+      '4': '就學進修',
+      '5': '就業考試',
+      '6': '職業訓練',
+      veteran:   '榮民就業',
+      class2:    '二類就業',
+      posttrain: '訓後就業',
+      study:     '就學進修',
+      exam:      '就業考試',
+      training:  '職業訓練'
     };
 
     var state = {
@@ -585,7 +635,6 @@
       accessToken: ''
     };
 
-    
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -599,6 +648,57 @@
       var s = String(rawUrl || '').trim();
       if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
       return '#';
+    }
+
+    
+    function extractParamsFromSearch(searchStr) {
+      var sp = new URLSearchParams(searchStr || '');
+      return {
+        type:      (sp.get('type') || '').trim(),
+        group:     (sp.get('group') || '').trim(),
+        name:      (sp.get('name') || '').trim(),
+        note:      (sp.get('note') || sp.get('course') || sp.get('className') || '').trim(),
+        regStart:  (sp.get('regStart') || '').trim(),
+        regEnd:    (sp.get('regEnd') || '').trim(),
+        startDate: (sp.get('startDate') || '').trim(),
+        endDate:   (sp.get('endDate') || '').trim(),
+        gradYear:  (sp.get('gradYear') || '').trim(),
+        ft:        (sp.get('ft') || '').trim()
+      };
+    }
+
+    function hasAnyPrefillParam(obj) {
+      if (!obj) return false;
+      return !!(obj.type || obj.group || obj.name || obj.note || obj.regStart || obj.regEnd || obj.startDate || obj.endDate || obj.gradYear);
+    }
+
+    function readInitialPrefillParams() {
+      var p = extractParamsFromSearch(window.location.search);
+      if (!hasAnyPrefillParam(p)) {
+        var topSp = new URLSearchParams(window.location.search);
+        var stateStr = topSp.get('liff.state') || '';
+        if (stateStr) {
+          try {
+            if (/^%(2F|3F)/i.test(stateStr)) stateStr = decodeURIComponent(stateStr);
+            var qIdx = stateStr.indexOf('?');
+            p = extractParamsFromSearch(qIdx !== -1 ? stateStr.slice(qIdx) : stateStr);
+          } catch (e) {}
+        }
+      }
+      if (!hasAnyPrefillParam(p)) {
+        try {
+          var saved = sessionStorage.getItem(SESSION_PARAM_KEY);
+          if (saved) p = JSON.parse(saved) || p;
+        } catch (e) {}
+      }
+      return p;
+    }
+
+    function cacheInitialPrefillParams() {
+      var p = readInitialPrefillParams();
+      if (hasAnyPrefillParam(p)) {
+        try { sessionStorage.setItem(SESSION_PARAM_KEY, JSON.stringify(p)); } catch (e) {}
+      }
     }
 
     function buildVerifiedLiffAuthPayload(basePayload) {
@@ -616,7 +716,6 @@
       return payload;
     }
 
-    
     function getQueryParam(name) {
       try {
         var params = new URLSearchParams(window.location.search);
@@ -634,10 +733,11 @@
       if (fromCfg) return fromCfg;
       if (typeof GAS_EXEC_URL !== 'undefined' && GAS_EXEC_URL) return GAS_EXEC_URL;
       if (typeof GAS_API_URL !== 'undefined' && GAS_API_URL) return GAS_API_URL;
-      if (typeof GAS_URL !== 'undefined' && GAS_URL) return GAS_URL;
-      if (typeof WEB_APP_URL !== 'undefined' && WEB_APP_URL) return WEB_APP_URL;
-      if (typeof API_URL !== 'undefined' && API_URL) return API_URL;
-      return window.GAS_EXEC_URL || window.GAS_API_URL || window.GAS_URL || window.WEB_APP_URL || DEFAULT_GAS_EXEC_URL || '';
+      try {
+        var saved = localStorage.getItem('YUNLIN_GAS_EXEC_URL') || '';
+        if (saved && /^https:\/\/script\.google\.com\//i.test(saved.trim())) return saved.trim();
+      } catch (e) {}
+      return window.GAS_EXEC_URL || window.GAS_API_URL || DEFAULT_GAS_EXEC_URL || '';
     }
 
     function getLiffId() {
@@ -672,19 +772,6 @@
     function postLiffApi(action, extraPayload, onSuccess, onFailure) {
       var bodyObj = buildVerifiedLiffAuthPayload(Object.assign({ action: action }, extraPayload || {}));
 
-      
-      if (typeof window.__LIFF_MOCK_HANDLER__ === 'function') {
-        setTimeout(function () {
-          try {
-            var res = window.__LIFF_MOCK_HANDLER__(bodyObj);
-            if (onSuccess) onSuccess(res);
-          } catch (err) {
-            if (onFailure) onFailure(err);
-          }
-        }, 60);
-        return;
-      }
-
       var gasUrl = getGasExecUrl();
       if (!gasUrl) {
         var errMsg = '尚未於 config.js 設定 GAS_EXEC_URL';
@@ -710,7 +797,9 @@
 
     
     function initLiffAndLoad() {
-      buildSemesterOptions();
+      cacheInitialPrefillParams();
+      buildGraduationAndSemesterOptions();
+
       var liffId = getLiffId();
       var userLabel = document.getElementById('liffUserLabel');
       var dot = document.getElementById('liffStatusDot');
@@ -724,6 +813,7 @@
 
       liff.init({ liffId: liffId })
         .then(function () {
+          cacheInitialPrefillParams();
           state.liffReady = true;
           if (!liff.isLoggedIn()) {
             if (liff.isInClient()) {
@@ -761,10 +851,6 @@
       var arr = Array.isArray(typesList) ? typesList.slice() : [];
       var unread = arr.find(function (t) { return t.applyType === '就讀正式學籍（未就讀）'; });
       if (unread) {
-        if (!Number(unread.visibleStageCount) || Number(unread.visibleStageCount) < 3) {
-          unread.visibleStageCount = 3;
-          unread.totalStageCount = Math.max(3, Number(unread.totalStageCount || 3));
-        }
         var hasRegEnd = (unread.dateFields || []).some(function (f) { return f.key === 'regEnd'; });
         if (!hasRegEnd) {
           unread.dateFields = [
@@ -802,7 +888,6 @@
           ]
         });
       } else {
-        
         enrolled.dateFields = (enrolled.dateFields || []).filter(function (f) { return f.key !== 'regEnd'; });
         if (!enrolled.dateFields.length) {
           enrolled.dateFields = [
@@ -825,21 +910,77 @@
         state.types = ensureClientFormalDegreeTypes(res.types || []);
         state.officialSchedules = res.officialSchedules || [];
 
-        var initGroup = getQueryParam('group');
-        var initType = getQueryParam('type');
-        if (initType) {
-          var foundT = state.types.find(function (t) { return t.applyType === initType; });
-          if (foundT && foundT.liffGroup) initGroup = foundT.liffGroup;
-        }
-        selectLiffGroup(initGroup || state.selectedGroup || '職業訓練', initType);
+        applyUrlPrefillParams();
 
-        if (state.userId || state.idToken || state.accessToken || typeof window.__LIFF_MOCK_HANDLER__ === 'function') {
+        if (state.userId || state.idToken || state.accessToken) {
           loadMyRecords(true);
         }
       }, function (err) {
         setLoading(false);
         showToast('無法連線至提醒伺服器：' + (err.message || err), 'err');
       });
+    }
+
+    function applyUrlPrefillParams() {
+      var p = readInitialPrefillParams();
+      try { sessionStorage.removeItem(SESSION_PARAM_KEY); } catch (e) {}
+
+      var initGroup = '';
+      var initType = '';
+
+      if (p.type) {
+        var aliasTarget = TYPE_ALIASES[p.type.toLowerCase()] || p.type;
+        var foundT = state.types.find(function (t) { return t.applyType === aliasTarget; }) ||
+          state.types.find(function (t) { return t.applyType.indexOf(aliasTarget) !== -1; });
+        if (foundT) {
+          initType = foundT.applyType;
+          initGroup = foundT.liffGroup;
+        }
+      } else if (p.group) {
+        initGroup = GROUP_ALIASES[p.group.toLowerCase()] || p.group;
+      }
+
+      selectLiffGroup(initGroup || state.selectedGroup || '職業訓練', initType);
+
+      var summary = [];
+      if (p.name) {
+        document.getElementById('applicantNameInput').value = p.name.slice(0, 30);
+        summary.push('姓名：' + p.name.slice(0, 30));
+      }
+      if (p.note) {
+        document.getElementById('caseNoteInput').value = p.note.slice(0, 80);
+        summary.push('項目／班名：' + p.note.slice(0, 80));
+      }
+      if (p.gradYear && /^\d{2,3}$/.test(p.gradYear)) {
+        var gSel = document.getElementById('gradRocYearSelect');
+        if (gSel && Array.from(gSel.options).some(function (o) { return o.value === p.gradYear; })) {
+          gSel.value = p.gradYear;
+          onGraduationInputChange();
+        }
+      }
+      if (p.ft === '1' || p.ft === 'true' || p.ft === '是') {
+        document.getElementById('isFullTimeChk').checked = true;
+      }
+
+      var dateFilled = false;
+      ['regStart', 'regEnd', 'startDate', 'endDate'].forEach(function (k) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(p[k] || '')) {
+          if (setDateInputValue(k, p[k])) dateFilled = true;
+        }
+      });
+
+      if (summary.length > 0) {
+        var banner = document.getElementById('prefillBanner');
+        banner.innerHTML =
+          '<div style="font-weight:700;margin-bottom:2px;">✅ 已自動帶入您的登記資料</div>' +
+          '<div>' + escapeHtml(summary.join(' ｜ ')) + '</div>' +
+          '<div style="font-size:12px;margin-top:2px;">請核對下方日期無誤後，點擊「確認送出提醒登記」即可完成。</div>';
+        banner.classList.remove('hidden');
+      }
+
+      if (dateFilled) {
+        runPreviewSchedule();
+      }
     }
 
     
@@ -880,7 +1021,6 @@
         var opt = document.createElement('option');
         var cleanName = String(t.applyType || '').replace(/[（(]共\s*\d+\s*階段提醒[)）]/g, '').trim();
         opt.value = t.applyType;
-        
         opt.textContent = cleanName;
         sel.appendChild(opt);
       });
@@ -901,6 +1041,8 @@
       var offPanel = document.getElementById('officialSchedulePanel');
       var semPanel = document.getElementById('semesterQuickPanel');
       var ftWrap = document.getElementById('fullTimeWrap');
+      var gradGroup = document.getElementById('graduationYearGroup');
+      var gradReqMark = document.getElementById('gradReqMark');
       var dateWrap = document.getElementById('dateFieldsWrap');
       var previewWrap = document.getElementById('previewScheduleWrap');
 
@@ -914,13 +1056,20 @@
       ftWrap.classList.add('hidden');
       document.getElementById('officialDocLinkWrap').classList.add('hidden');
 
+      var isStudyGroup = state.selectedGroup === '就學進修';
+      var isFormalDegree = applyType.indexOf('正式學籍') !== -1;
+      gradGroup.classList.toggle('hidden', !isStudyGroup);
+      if (gradReqMark) {
+        gradReqMark.className = isFormalDegree ? 'req' : 'opt';
+        gradReqMark.textContent = isFormalDegree ? '*' : '（選填）';
+      }
+
       if (!found) return;
 
       if (found.noteExample) {
         document.getElementById('caseNoteInput').placeholder = found.noteExample;
       }
 
-      
       if (applyType.indexOf('職訓中心') !== -1) {
         vtcPanel.classList.remove('hidden');
         ftWrap.classList.remove('hidden');
@@ -929,7 +1078,6 @@
         if (curName && !vtcNameInp.value.trim()) vtcNameInp.value = curName;
       }
 
-      
       var matchingSch = state.officialSchedules.filter(function (s) {
         return s.status !== '停用' && s.applyType === applyType;
       });
@@ -946,7 +1094,6 @@
         offPanel.classList.remove('hidden');
       }
 
-      
       var isEnrolledDegree = applyType.indexOf('已就讀') !== -1;
       var fields = (found.dateFields || [{ key: 'startDate', label: '基準日期', optional: false }]).filter(function (f) {
         if (isEnrolledDegree && f.key === 'regEnd') return false;
@@ -966,16 +1113,22 @@
         dateWrap.appendChild(div);
       });
 
-      
-      if (applyType.indexOf('正式學籍') !== -1) {
+      if (isFormalDegree) {
         var descEl = document.getElementById('semesterPanelDesc');
         if (descEl) {
           descEl.textContent = isEnrolledDegree
-            ? '【已就讀人員專用】只提醒每學期「補助申請期間」！系統已自動往後推算最多 3 年並去除過去日期，可重複勾選您要提醒的學期（提醒至畢業後即停止）：'
-            : '【未就讀人員】系統已自動以當下時間往後推算最多 3 年並去除過去日期；可重複勾選要提醒的學期（提醒至畢業後即停止），若有學校報名截止日亦可於下方選填：';
+            ? '【已就讀人員專用】只提醒每學期補助申請期間！請於下方選擇預計畢業年度，並勾選要提醒的學期（畢業後自動停止）：'
+            : '【未就讀人員】系統已自動往後推算最多 3 年並去除過去日期；請於下方選擇預計畢業年度，並勾選要提醒的學期：';
         }
         semPanel.classList.remove('hidden');
-        buildSemesterOptions();
+        var gradSel = document.getElementById('gradRocYearSelect');
+        if (gradSel && !gradSel.value) {
+          var defRoc = String(new Date().getFullYear() - 1911 + 2);
+          if (Array.from(gradSel.options).some(function (o) { return o.value === defRoc; })) {
+            gradSel.value = defRoc;
+          }
+        }
+        renderSemesterCheckboxes();
         selectOnlyFirstSemester();
       }
     }
@@ -984,14 +1137,8 @@
     function doLookupVtcSurvey() {
       var nameVal = (document.getElementById('vtcLookupName').value || '').trim();
       var phone4 = (document.getElementById('vtcLookupPhone4').value || '').replace(/\D/g, '').trim();
-      if (!nameVal) {
-        showToast('請輸入填寫問卷時的姓名', 'err');
-        return;
-      }
-      if (phone4.length !== 4) {
-        showToast('請輸入聯繫電話末 4 碼（4 位數字）', 'err');
-        return;
-      }
+      if (!nameVal) { showToast('請輸入填寫問卷時的姓名', 'err'); return; }
+      if (phone4.length !== 4) { showToast('請輸入聯繫電話末 4 碼（4 位數字）', 'err'); return; }
 
       setLoading(true, '正在跨表查詢職訓問卷期程...');
       postLiffApi('lookupVtcSurvey', { applicantName: nameVal, phoneLast4: phone4 }, function (res) {
@@ -1021,11 +1168,8 @@
           wrap.appendChild(item);
         });
 
-        if (res.matches.length === 1) {
-          applyVtcMatch(0);
-        } else {
-          showToast('找到 ' + res.matches.length + ' 筆報名梯次，請點選「套用」', 'ok');
-        }
+        if (res.matches.length === 1) applyVtcMatch(0);
+        else showToast('找到 ' + res.matches.length + ' 筆報名梯次，請點選「套用」', 'ok');
       }, function (err) {
         setLoading(false);
         showToast('問卷查詢失敗：' + (err.message || err), 'err');
@@ -1063,12 +1207,8 @@
       setDateInputValue('startDate', found.startDate);
       setDateInputValue('endDate', found.endDate);
 
-      if (found.isFullTime === '是') {
-        document.getElementById('isFullTimeChk').checked = true;
-      }
-      if (found.name) {
-        document.getElementById('caseNoteInput').value = found.name;
-      }
+      if (found.isFullTime === '是') document.getElementById('isFullTimeChk').checked = true;
+      if (found.name) document.getElementById('caseNoteInput').value = found.name;
 
       var safeHref = sanitizeSafeUrl(found.docUrl);
       if (found.docUrl && safeHref !== '#') {
@@ -1081,22 +1221,27 @@
 
     function getTodayIsoLocal() {
       var d = new Date();
-      var y = d.getFullYear();
-      var m = String(d.getMonth() + 1).padStart(2, '0');
-      var day = String(d.getDate()).padStart(2, '0');
-      return y + '-' + m + '-' + day;
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
 
-    function buildSemesterOptions() {
-      var listWrap = document.getElementById('semesterCheckboxList');
-      var gradSel = document.getElementById('graduationYmSelect');
-      if (!listWrap || !gradSel) return;
-
+    function buildGraduationAndSemesterOptions() {
+      var gradYearSel = document.getElementById('gradRocYearSelect');
       var todayIso = getTodayIsoLocal();
       var nowYear = new Date().getFullYear();
-      var candidates = [];
+      var nowRoc = nowYear - 1911;
 
-      
+      if (gradYearSel) {
+        gradYearSel.innerHTML = '<option value="">-- 請選擇預計畢業年度 --</option>';
+        for (var r = nowRoc; r <= nowRoc + 8; r++) {
+          var w = r + 1911;
+          var opt = document.createElement('option');
+          opt.value = String(r);
+          opt.textContent = '民國 ' + r + ' 年畢業（' + w + ' 年）';
+          gradYearSel.appendChild(opt);
+        }
+      }
+
+      var candidates = [];
       for (var y = nowYear; y <= nowYear + 4; y++) {
         candidates.push({
           id: 'SEM_' + (y - 1912) + '_2',
@@ -1114,58 +1259,29 @@
         });
       }
 
-      
-      var upcoming = candidates.filter(function (c) {
+      state.upcomingSemesters = candidates.filter(function (c) {
         return c.subsidyEnd >= todayIso;
       }).slice(0, 6);
-      state.upcomingSemesters = upcoming;
-
-      
-      gradSel.innerHTML = '';
-      var gradOptions = [];
-      for (var gy = nowYear; gy <= nowYear + 4; gy++) {
-        var janYm = gy + '-01';
-        if (janYm + '-31' >= todayIso) {
-          gradOptions.push({
-            ym: janYm,
-            text: (gy - 1912) + ' 學年上學期畢業（' + gy + ' 年 1 月畢業後即停止提醒）'
-          });
-        }
-        var junYm = gy + '-06';
-        if (junYm + '-30' >= todayIso) {
-          gradOptions.push({
-            ym: junYm,
-            text: (gy - 1912) + ' 學年應屆畢業（' + gy + ' 年 6 月畢業後即停止提醒｜' + (gy - 1911) + '年畢業）'
-          });
-        }
-      }
-      
-      var defaultGradYm = '';
-      if (upcoming.length > 0) {
-        var lastSemYear = Number(upcoming[upcoming.length - 1].subsidyEnd.slice(0, 4));
-        defaultGradYm = lastSemYear + '-06';
-      }
-      gradOptions.forEach(function (g) {
-        var opt = document.createElement('option');
-        opt.value = g.ym;
-        opt.textContent = g.text;
-        gradSel.appendChild(opt);
-      });
-      if (defaultGradYm && gradOptions.some(function (g) { return g.ym === defaultGradYm; })) {
-        gradSel.value = defaultGradYm;
-      } else if (gradOptions.length > 0) {
-        gradSel.value = gradOptions[Math.min(gradOptions.length - 1, 5)].ym;
-      }
 
       renderSemesterCheckboxes();
     }
 
+    function getSelectedGraduationYm() {
+      if (state.selectedGroup !== '就學進修') return '';
+      var rocEl = document.getElementById('gradRocYearSelect');
+      var moEl = document.getElementById('gradMonthSelect');
+      var roc = rocEl ? String(rocEl.value || '').trim() : '';
+      if (!/^\d{2,3}$/.test(roc)) return '';
+      var wYear = Number(roc) + 1911;
+      var mo = (moEl && /^\d{2}$/.test(moEl.value)) ? moEl.value : '06';
+      return wYear + '-' + mo;
+    }
+
     function renderSemesterCheckboxes(preserveCheckedMap) {
       var listWrap = document.getElementById('semesterCheckboxList');
-      var gradSel = document.getElementById('graduationYmSelect');
       if (!listWrap) return;
 
-      var gradYm = gradSel ? String(gradSel.value || '').trim() : '';
+      var gradYm = getSelectedGraduationYm();
       var prevChecked = preserveCheckedMap || {};
       if (!preserveCheckedMap) {
         document.querySelectorAll('.sem-multi-chk').forEach(function (el) {
@@ -1203,21 +1319,23 @@
       });
     }
 
-    function onGraduationYmChange() {
-      
-      var gradSel = document.getElementById('graduationYmSelect');
-      var gradYm = gradSel ? String(gradSel.value || '').trim() : '';
-      var map = {};
-      (state.upcomingSemesters || []).forEach(function (sem) {
-        map[sem.id] = !(gradYm && sem.subsidyStart.slice(0, 7) > gradYm);
-      });
-      renderSemesterCheckboxes(map);
-      syncSemesterDatesAndPreview();
+    function onGraduationInputChange() {
+      var applyType = document.getElementById('applyTypeSelect').value || '';
+      if (applyType.indexOf('正式學籍') !== -1) {
+        var gradYm = getSelectedGraduationYm();
+        var map = {};
+        (state.upcomingSemesters || []).forEach(function (sem) {
+          map[sem.id] = !(gradYm && sem.subsidyStart.slice(0, 7) > gradYm);
+        });
+        renderSemesterCheckboxes(map);
+        syncSemesterDatesAndPreview();
+      } else {
+        debouncedPreview();
+      }
     }
 
     function selectAllValidSemesters() {
-      var gradSel = document.getElementById('graduationYmSelect');
-      var gradYm = gradSel ? String(gradSel.value || '').trim() : '';
+      var gradYm = getSelectedGraduationYm();
       var map = {};
       (state.upcomingSemesters || []).forEach(function (sem) {
         map[sem.id] = !(gradYm && sem.subsidyStart.slice(0, 7) > gradYm);
@@ -1227,9 +1345,17 @@
     }
 
     function selectOnlyFirstSemester() {
+      var gradYm = getSelectedGraduationYm();
+      var pickedOne = false;
       var map = {};
-      (state.upcomingSemesters || []).forEach(function (sem, idx) {
-        map[sem.id] = idx === 0;
+      (state.upcomingSemesters || []).forEach(function (sem) {
+        var isAfterGrad = gradYm && sem.subsidyStart.slice(0, 7) > gradYm;
+        if (!isAfterGrad && !pickedOne) {
+          map[sem.id] = true;
+          pickedOne = true;
+        } else {
+          map[sem.id] = false;
+        }
       });
       renderSemesterCheckboxes(map);
       syncSemesterDatesAndPreview();
@@ -1257,13 +1383,6 @@
       return list;
     }
 
-    function getSelectedGraduationYm() {
-      var applyType = document.getElementById('applyTypeSelect').value || '';
-      if (applyType.indexOf('正式學籍') === -1) return '';
-      var gradSel = document.getElementById('graduationYmSelect');
-      return gradSel ? String(gradSel.value || '').trim() : '';
-    }
-
     function syncSemesterDatesAndPreview() {
       var checked = collectSelectedSemesters();
       if (checked.length > 0) {
@@ -1278,7 +1397,9 @@
       if (el && /^\d{4}-\d{2}-\d{2}$/.test(String(val || ''))) {
         el.value = val;
         el.classList.remove('input-missing');
+        return true;
       }
+      return false;
     }
 
     function collectInputDates() {
@@ -1286,9 +1407,7 @@
       document.querySelectorAll('.liff-date-inp').forEach(function (inp) {
         var k = inp.getAttribute('data-key');
         var v = String(inp.value || '').trim();
-        if (k && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
-          dates[k] = v;
-        }
+        if (k && /^\d{4}-\d{2}-\d{2}$/.test(v)) dates[k] = v;
       });
       return dates;
     }
@@ -1322,6 +1441,8 @@
         dates: dates,
         selectedSemesters: selectedSemesters,
         graduationYm: graduationYm,
+        applicantName: (document.getElementById('applicantNameInput').value || '').trim(),
+        caseNote: (document.getElementById('caseNoteInput').value || '').trim(),
         isFullTime: document.getElementById('isFullTimeChk').checked
       }, function (res) {
         if (seq !== state.previewSeq) return;
@@ -1376,6 +1497,11 @@
         showToast('請選擇申請種類', 'err');
         return;
       }
+      if (applyType.indexOf('正式學籍') !== -1 && !graduationYm) {
+        document.getElementById('gradRocYearSelect').classList.add('input-missing');
+        showToast('請選擇預計畢業年度', 'err');
+        return;
+      }
       if (applyType.indexOf('正式學籍') !== -1 && !selectedSemesters.length && !dates.subsidyStart) {
         showToast('請至少勾選 1 個要提醒的補助申請學期', 'err');
         return;
@@ -1415,6 +1541,7 @@
 
     function resetFormForNext() {
       document.getElementById('submitSuccessCard').classList.add('hidden');
+      document.getElementById('prefillBanner').classList.add('hidden');
       document.getElementById('caseNoteInput').value = '';
       document.querySelectorAll('.liff-date-inp').forEach(function (inp) { inp.value = ''; });
       document.getElementById('previewScheduleWrap').classList.add('hidden');
@@ -1423,9 +1550,7 @@
     
     function loadMyRecords(silent) {
       var container = document.getElementById('myRecordsContainer');
-      if (!silent) {
-        container.innerHTML = '<div class="hint">正在載入您的提醒紀錄...</div>';
-      }
+      if (!silent) container.innerHTML = '<div class="hint">正在載入您的提醒紀錄...</div>';
       postLiffApi('myRecords', {}, function (res) {
         if (!res || !res.ok) {
           if (!silent) {
@@ -1441,9 +1566,7 @@
 
     function updateMyRecordsBadge() {
       var caseMap = {};
-      (state.myRecords || []).forEach(function (r) {
-        if (r.caseId) caseMap[r.caseId] = true;
-      });
+      (state.myRecords || []).forEach(function (r) { if (r.caseId) caseMap[r.caseId] = true; });
       document.getElementById('myRecordsCountBadge').textContent = String(Object.keys(caseMap).length);
     }
 
@@ -1456,7 +1579,6 @@
         return;
       }
 
-      
       var grouped = [];
       var byCase = {};
       state.myRecords.forEach(function (r) {
@@ -1539,12 +1661,8 @@
       setLoading(true, '正在取消後續提醒...');
       postLiffApi('cancelCase', { caseId: caseId }, function (res) {
         setLoading(false);
-        if (res && res.ok) {
-          showToast('已取消本案後續 ' + (res.canceledCount || 0) + ' 則提醒', 'ok');
-          loadMyRecords();
-        } else {
-          showToast((res && res.message) || '取消失敗', 'err');
-        }
+        if (res && res.ok) { showToast('已取消本案後續 ' + (res.canceledCount || 0) + ' 則提醒', 'ok'); loadMyRecords(); }
+        else showToast((res && res.message) || '取消失敗', 'err');
       });
     }
 
@@ -1553,31 +1671,22 @@
       setLoading(true, '正在取消此階段提醒...');
       postLiffApi('cancelStage', { caseId: caseId, rowIndex: rowIndex }, function (res) {
         setLoading(false);
-        if (res && res.ok) {
-          showToast('已取消此階段提醒', 'ok');
-          loadMyRecords();
-        } else {
-          showToast((res && res.message) || '取消失敗', 'err');
-        }
+        if (res && res.ok) { showToast('已取消此階段提醒', 'ok'); loadMyRecords(); }
+        else showToast((res && res.message) || '取消失敗', 'err');
       });
     }
 
     function doRescheduleCase(caseId) {
       var inp = document.getElementById('reschedDate_' + caseId);
       var newDate = inp ? String(inp.value || '').trim() : '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
-        showToast('請選擇正確的新基準日期', 'err');
-        return;
-      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) { showToast('請選擇正確的新基準日期', 'err'); return; }
       setLoading(true, '正在重新推算各階段提醒日...');
       postLiffApi('rescheduleCase', { caseId: caseId, newDate: newDate }, function (res) {
         setLoading(false);
         if (res && res.ok) {
           showToast('已更新基準日為 ' + res.newDate + '（重算 ' + res.updatedCount + ' 個階段）', 'ok');
           loadMyRecords();
-        } else {
-          showToast((res && res.message) || '改期重算失敗', 'err');
-        }
+        } else showToast((res && res.message) || '改期重算失敗', 'err');
       });
     }
 
