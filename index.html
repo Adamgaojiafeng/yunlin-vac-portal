@@ -3,1674 +3,1305 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>雲林縣榮服處｜補助與業務期程提醒登記</title>
-  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <title>雲林縣榮民服務處｜業務期程自動提醒登記</title>
   <script src="./config.js"></script>
+  <script src="./api-bridge.js"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
-      --bg: #F6F3EC;
+      --bg: #F6F7F8;
       --surface: #FFFFFF;
-      --surface-soft: #FAF8F4;
-      --primary: #4F6757;
-      --primary-dark: #3B4F42;
-      --primary-light: #E9EFEA;
-      --teal: #0F766E;
-      --brown: #6B5B53;
-      --text: #222623;
-      --muted: #666D66;
-      --border: #E2DCD0;
-      --ok-bg: #E8F5E9;
-      --ok-text: #1B5E20;
-      --warn-bg: #FFF7E6;
-      --warn-border: #F5C26B;
-      --warn-text: #8A4B00;
-      --err-bg: #FEF2F2;
-      --err-border: #FCA5A5;
-      --err-text: #B91C1C;
+      --surface-soft: #FAFAFA;
+      --primary: #FF6B6B;
+      --primary-dark: #E85555;
+      --primary-light: #FFF1F1;
+      --primary-border: #FFD4D4;
+      --teal: #0F5C59;
+      --teal-dark: #0A4543;
+      --teal-light: #EBF5F4;
+      --teal-border: #BFE0DD;
+      --cyan: #38D9E3;
+      --cyan-dark: #0E8F98;
+      --cyan-light: #ECFAFB;
+      --charcoal: #2F3235;
+      --text: #33363A;
+      --muted: #7A8087;
+      --border: #EAECEF;
+      --day-bg: #FFF9EB;
+      --day-border: #F2D388;
+      --day-text: #8F5B00;
+      --ok-bg: #ECF9F0;
+      --ok-text: #1F7A3E;
+      --warn-bg: #FFF6E5;
+      --warn-text: #A05A00;
+      --err-bg: #FFF0F0;
+      --err-text: #C93535;
       --radius: 14px;
-      --shadow: 0 4px 16px rgba(55, 48, 38, 0.07);
+      --shadow: 0 6px 24px rgba(30, 35, 42, 0.06);
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
       background: var(--bg);
       color: var(--text);
-      font-size: 16px;
-      line-height: 1.55;
-      padding-bottom: 36px;
+      line-height: 1.6;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 48px;
     }
 
+    button, input, select, textarea { font-family: inherit; font-size: 14px; }
     .hidden { display: none !important; }
 
      
-    .header {
-      background: linear-gradient(135deg, #2F4F3E 0%, #4F6757 100%);
+    #loadingMask {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(3px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .loading-box {
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 22px 30px; border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08); text-align: center; min-width: 230px;
+    }
+    .spinner {
+      width: 30px; height: 30px; margin: 0 auto 12px;
+      border: 2.5px solid var(--primary-light);
+      border-top-color: var(--primary);
+      border-radius: 50%; animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #toastBox {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 10000; display: flex; flex-direction: column; gap: 8px;
+      width: calc(100% - 32px); max-width: 400px; pointer-events: none;
+    }
+    .toast {
+      background: var(--charcoal); color: #FFF; padding: 11px 18px;
+      border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      font-size: 13.5px; text-align: center; animation: fadeIn 0.2s ease;
+    }
+    .toast.err { background: #C93535; }
+    .toast.ok { background: #2D3436; border-left: 4px solid var(--cyan); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+     
+    .hero-header {
+      background: linear-gradient(125deg, #FF6666 0%, #FF7878 65%, #FF8A8A 100%);
       color: #FFF;
-      padding: 18px 16px 16px;
-      box-shadow: 0 2px 10px rgba(32, 48, 38, 0.16);
+      padding: 20px 18px 24px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(255, 102, 102, 0.2);
     }
-    .header-inner { max-width: 560px; margin: 0 auto; }
-    .header-tag {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 700;
-      background: rgba(255, 255, 255, 0.18);
-      padding: 2px 10px;
-      border-radius: 999px;
-      margin-bottom: 6px;
-    }
-    .header h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.3px; }
-    .header p { margin: 4px 0 0; font-size: 13px; color: #E2EFE6; }
-
-     
-    .container { max-width: 560px; margin: 14px auto 0; padding: 0 14px; }
-
-     
-    .user-bar {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 12px;
-      box-shadow: var(--shadow);
-    }
-    .user-avatar {
-      width: 38px;
-      height: 38px;
+    .hero-header::after {
+      content: "";
+      position: absolute; right: -45px; bottom: -55px;
+      width: 170px; height: 170px;
+      background: rgba(56, 217, 227, 0.25);
       border-radius: 50%;
-      object-fit: cover;
-      background: var(--primary-light);
-      flex-shrink: 0;
+      pointer-events: none;
     }
-    .user-info { flex: 1; min-width: 0; }
-    .user-name { font-weight: 700; font-size: 15px; color: var(--primary-dark); }
-    .user-sub { font-size: 12px; color: var(--muted); }
+    .hero-inner {
+      max-width: 640px; margin: 0 auto; position: relative; z-index: 1;
+    }
+    .hero-badge-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(255, 255, 255, 0.22); color: #FFF;
+      padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .user-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(47, 50, 53, 0.26); color: #FFF;
+      padding: 3px 11px; border-radius: 999px; font-size: 12px;
+    }
+    .user-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #6EE7B7;
+    }
+    .hero-title {
+      margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: 0.4px;
+    }
+    .hero-sub {
+      margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.92);
+    }
 
      
-    .banner {
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 13.5px;
-      margin-bottom: 12px;
-      border: 1px solid var(--border);
+    .container {
+      max-width: 640px; margin: -12px auto 0; padding: 0 14px;
+      position: relative; z-index: 2;
     }
-    .banner-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
-    .banner-err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
-    .banner-ok { background: var(--ok-bg); border-color: #B7DFB9; color: var(--ok-text); }
 
      
-    .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+    .nav-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--surface); padding: 6px; border-radius: 14px;
+      box-shadow: var(--shadow); border: 1px solid var(--border);
       margin-bottom: 14px;
-      background: #E8E3D9;
-      padding: 4px;
-      border-radius: 12px;
     }
-    .tab-btn {
-      border: none;
-      background: transparent;
-      color: var(--brown);
-      padding: 10px 8px;
-      border-radius: 9px;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: 0.15s;
+    .nav-tab {
+      border: none; background: transparent; color: var(--muted);
+      padding: 10px 12px; border-radius: 10px; font-weight: 700;
+      font-size: 14px; cursor: pointer; transition: 0.18s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
     }
-    .tab-btn.active {
-      background: var(--surface);
-      color: var(--primary-dark);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    .nav-tab.active {
+      background: var(--primary); color: #FFF;
+      box-shadow: 0 4px 12px rgba(255, 107, 107, 0.28);
     }
-
-     
-    .group-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 7px;
-      margin-bottom: 16px;
+    .tab-count {
+      background: rgba(255,255,255,0.24); color: inherit;
+      padding: 1px 7px; border-radius: 999px; font-size: 11.5px;
     }
-    .group-btn {
-      border: 1.5px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--brown);
-      padding: 10px 6px;
-      border-radius: 10px;
-      font-size: 13.5px;
-      font-weight: 700;
-      line-height: 1.3;
-      cursor: pointer;
-      text-align: center;
-      transition: 0.15s;
-    }
-    .group-btn.active {
-      background: var(--primary);
-      color: #FFF;
-      border-color: var(--primary);
-      box-shadow: 0 2px 8px rgba(79, 103, 87, 0.22);
+    .nav-tab:not(.active) .tab-count {
+      background: var(--primary-light); color: var(--primary-dark);
     }
 
      
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 16px;
-      box-shadow: var(--shadow);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 16px;
+      box-shadow: var(--shadow); margin-bottom: 14px;
+    }
+    .card-title {
+      margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--charcoal);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card-desc {
+      margin: 0 0 14px; font-size: 13px; color: var(--muted);
+    }
+
+     
+    .group-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
       margin-bottom: 14px;
     }
-
-     
-    .survey-lookup-box {
-      background: #F0FAF8;
-      border: 1.5px solid #99DDD3;
-      border-radius: 12px;
-      padding: 13px 14px;
-      margin-bottom: 16px;
+    @media (max-width: 380px) {
+      .group-grid { grid-template-columns: repeat(2, 1fr); }
     }
-    .survey-lookup-title {
-      font-weight: 800;
-      font-size: 14.5px;
-      color: var(--teal);
-      margin-bottom: 4px;
+    .group-btn {
+      border: 1.5px solid var(--border); background: var(--surface-soft);
+      color: var(--charcoal); border-radius: 11px; padding: 10px 8px;
+      font-weight: 700; font-size: 13.5px; cursor: pointer;
+      transition: 0.15s; text-align: center;
     }
-    .survey-lookup-grid {
-      display: grid;
-      grid-template-columns: 1fr 115px;
-      gap: 8px;
-      margin: 10px 0 8px;
+    .group-btn:hover { border-color: var(--primary-border); background: var(--primary-light); }
+    .group-btn.active {
+      border-color: var(--primary); background: var(--primary-light);
+      color: var(--primary-dark); box-shadow: 0 2px 8px rgba(255, 107, 107, 0.14);
     }
 
      
-    .helper-details {
-      background: #F4F8F5;
-      border: 1.5px solid #C6DACD;
-      border-radius: 11px;
-      padding: 11px 13px;
-      margin-bottom: 16px;
+    .field-group { margin-bottom: 14px; }
+    .field-label {
+      display: block; font-size: 13.5px; font-weight: 700;
+      color: var(--charcoal); margin-bottom: 6px;
     }
-    .helper-details summary {
-      cursor: pointer;
-      font-weight: 800;
-      font-size: 14px;
-      color: var(--primary-dark);
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+    .field-label .req { color: var(--primary-dark); margin-left: 3px; }
+    .field-label .opt { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 4px; }
+    .input, .select, .textarea {
+      width: 100%; padding: 10px 12px; border: 1.5px solid var(--border);
+      border-radius: 10px; background: #FFF; color: var(--text);
+      font-size: 14.5px; transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .helper-details summary::-webkit-details-marker { display: none; }
-    .helper-details summary .toggle-hint {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--teal);
-      white-space: nowrap;
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.12);
     }
-    .helper-details[open] summary { margin-bottom: 10px; }
-    .helper-details[open] summary .toggle-hint::before { content: "收合 ▴"; }
-    .helper-details:not([open]) summary .toggle-hint::before { content: "點擊展開 ▾"; }
-
-     
-    .helper-panel {
-      background: #F4F8F5;
-      border: 1.5px solid #C6DACD;
-      border-radius: 11px;
-      padding: 12px 13px;
-      margin-bottom: 16px;
+    .input-missing {
+      border-color: #E07A00 !important;
+      background: #FFFDF7 !important;
     }
-    .helper-title {
-      font-weight: 800;
-      font-size: 13.5px;
-      color: var(--primary-dark);
-      margin-bottom: 8px;
+    .hint {
+      font-size: 12.5px; color: var(--muted); margin-top: 5px;
     }
 
      
-    .field { margin-bottom: 15px; }
-    .field label {
-      display: block;
-      font-weight: 700;
-      font-size: 14.5px;
-      color: var(--brown);
-      margin-bottom: 6px;
+    .sub-panel {
+      background: var(--teal-light); border: 1px solid var(--teal-border);
+      border-radius: 12px; padding: 13px 14px; margin-bottom: 14px;
     }
-    .req { color: #DC2626; margin-left: 3px; }
-    .opt-tag {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-left: 4px;
+    .sub-panel-coral {
+      background: var(--day-bg); border: 1px solid var(--day-border);
+      border-radius: 12px; padding: 13px 14px; margin-bottom: 14px;
     }
-    .input, .select {
-      width: 100%;
-      padding: 11px 13px;
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      background: #FFF;
-      color: var(--text);
-      font-size: 16px;
-      font-family: inherit;
-      appearance: none;
+    .sub-panel-title {
+      font-size: 13.5px; font-weight: 700; color: var(--teal);
+      margin: 0 0 6px; display: flex; align-items: center; justify-content: space-between;
     }
-    .select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236B5B53' d='M6 8.5L1 3.5h10z'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 14px center;
-      padding-right: 36px;
+    .sub-panel-coral .sub-panel-title { color: var(--day-text); }
+    .vtc-row {
+      display: grid; grid-template-columns: 1fr 115px auto; gap: 8px;
+      align-items: end;
     }
-    .input:focus, .select:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(79, 103, 87, 0.14);
+    @media (max-width: 460px) {
+      .vtc-row { grid-template-columns: 1fr 1fr; }
+      .vtc-row button { grid-column: span 2; }
     }
-    .hint { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
-
-    .date-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-      margin-bottom: 15px;
+    .vtc-match-list {
+      margin-top: 10px; display: flex; flex-direction: column; gap: 7px;
     }
-    .date-grid .field { margin-bottom: 0; }
-
-    .preselect-pill {
-      display: inline-block;
-      margin-top: 6px;
-      background: #E6F4F1;
-      color: var(--teal);
-      border: 1px solid #99F6E4;
-      border-radius: 10px;
-      padding: 5px 10px;
-      font-size: 12.5px;
-      font-weight: 700;
-      line-height: 1.45;
+    .vtc-match-item {
+      background: #FFF; border: 1px solid var(--teal-border);
+      border-radius: 10px; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-
-     
-    .preview-box {
-      background: #F4F9F6;
-      border: 1.5px solid #C2D8CA;
-      border-radius: 12px;
-      padding: 13px 14px;
-      margin-bottom: 16px;
-    }
-    .preview-title {
-      font-weight: 800;
-      font-size: 14px;
-      color: var(--primary-dark);
-      margin-bottom: 8px;
-    }
-    .stage-item {
-      background: #FFF;
-      border: 1px solid #DCE7DF;
-      border-left: 4px solid var(--teal);
-      border-radius: 9px;
-      padding: 9px 11px;
-      margin-bottom: 8px;
-      font-size: 13.5px;
-    }
-    .stage-item:last-child { margin-bottom: 0; }
-    .stage-item.past { border-left-color: #9CA3AF; opacity: 0.72; }
-    .stage-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-    }
-    .stage-name { font-weight: 700; color: var(--text); flex: 1; }
-    .stage-meta { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 700;
-      margin-right: 4px;
-    }
-    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
-    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
-    .badge-off { background: #ECEAE4; color: #6B7280; }
-    .badge-teal { background: #E6F4F1; color: var(--teal); }
 
      
     .btn {
-      width: 100%;
-      padding: 13px 16px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 16px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 14px;
+      border: 1px solid transparent; cursor: pointer; transition: 0.16s;
       text-decoration: none;
     }
-    .btn-primary { background: var(--primary); color: #FFF; border-color: var(--primary); }
-    .btn-primary:active { background: var(--primary-dark); }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-teal { background: #E6F4F1; color: var(--teal); border-color: #99F6E4; }
-    .btn-teal-solid { background: var(--teal); color: #FFF; border-color: var(--teal); }
-    .btn-danger { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
-    .btn-sm { padding: 9px 12px; font-size: 14px; border-radius: 9px; }
-    .btn-xs { padding: 4px 9px; font-size: 12px; border-radius: 6px; width: auto; flex-shrink: 0; }
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary); color: #FFF;
+      box-shadow: 0 4px 14px rgba(255, 107, 107, 0.25);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-teal {
+      background: var(--teal); color: #FFF;
+    }
+    .btn-teal:hover:not(:disabled) { background: var(--teal-dark); }
+    .btn-outline {
+      background: #FFF; color: var(--charcoal); border-color: var(--border);
+    }
+    .btn-outline:hover:not(:disabled) { background: var(--surface-soft); border-color: #D0D5DD; }
+    .btn-danger {
+      background: var(--err-bg); color: var(--err-text); border-color: #FAD1D1;
+    }
+    .btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+    .btn-block { width: 100%; padding: 13px 18px; font-size: 15.5px; border-radius: 12px; }
+
+     
+    .badge {
+      display: inline-flex; align-items: center; padding: 2px 9px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); }
+    .badge-day { background: var(--day-bg); color: var(--day-text); border: 1px solid var(--day-border); }
+    .badge-cyan { background: var(--cyan-light); color: var(--cyan-dark); }
+    .badge-off { background: #F1F3F5; color: #868E96; }
+
+     
+    .stage-list {
+      display: flex; flex-direction: column; gap: 9px; margin-top: 10px;
+    }
+    .stage-item {
+      background: var(--surface-soft); border: 1px solid var(--border);
+      border-left: 4px solid var(--teal);
+      border-radius: 10px; padding: 11px 13px;
+    }
+    .stage-item.past {
+      border-left-color: #CED4DA; opacity: 0.68;
+    }
+    .stage-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 4px;
+    }
+    .stage-name { font-weight: 700; color: var(--charcoal); font-size: 14px; }
+    .stage-meta { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
 
      
     .case-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--primary);
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 12px;
       box-shadow: var(--shadow);
     }
-    .case-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 8px;
+    .case-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 10px; border-bottom: 1px solid var(--border);
+      padding-bottom: 10px; margin-bottom: 10px;
     }
-    .case-title { font-weight: 800; font-size: 15.5px; color: var(--primary-dark); }
-    .case-sub { font-size: 12.5px; color: var(--muted); }
-    .case-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .case-title { font-size: 15.5px; font-weight: 700; color: var(--charcoal); margin: 0 0 3px; }
+    .case-sub { font-size: 12.5px; color: var(--muted); margin: 0; }
     .reschedule-box {
-      background: #F4F8F5;
-      border: 1px solid #C6DACD;
-      border-radius: 10px;
-      padding: 11px 12px;
-      margin-top: 8px;
-    }
-    .reschedule-box label {
-      display: block;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--primary-dark);
-      margin-bottom: 6px;
-    }
-
-     
-    #loadingMask {
-      position: fixed;
-      inset: 0;
-      z-index: 999;
-      background: rgba(246, 243, 236, 0.85);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .loading-card {
-      background: #FFF;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 22px 28px;
-      text-align: center;
-      box-shadow: var(--shadow);
-      min-width: 220px;
-    }
-    .spinner {
-      width: 34px;
-      height: 34px;
-      margin: 0 auto 10px;
-      border: 3.5px solid var(--primary-light);
-      border-top-color: var(--primary);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-     
-    #toast {
-      position: fixed;
-      left: 50%;
-      bottom: 24px;
-      transform: translateX(-50%);
-      background: #2C362F;
-      color: #FFF;
-      padding: 10px 18px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 600;
-      z-index: 1000;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-      max-width: 90vw;
-      text-align: center;
+      background: var(--day-bg); border: 1px solid var(--day-border);
+      border-radius: 10px; padding: 10px 12px; margin: 10px 0;
     }
 
     .footer-note {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 16px;
-      padding: 0 12px;
+      text-align: center; font-size: 12px; color: var(--muted);
+      margin-top: 22px; padding: 0 14px;
     }
   </style>
-</head>
+<script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
 <body>
 
   
-  <div id="loadingMask">
-    <div class="loading-card">
+  <div id="loadingMask" class="hidden">
+    <div class="loading-box">
       <div class="spinner"></div>
-      <div id="loadingText" style="font-weight:700;color:var(--primary-dark);font-size:15px;">正在連線 LINE 服務...</div>
+      <div id="loadingText" style="font-weight:700;color:var(--charcoal);font-size:14px;">載入中...</div>
     </div>
   </div>
 
   
-  <div id="toast" class="hidden"></div>
+  <div id="toastBox"></div>
 
   
-  <header class="header">
-    <div class="header-inner">
-      <div class="header-tag">國軍退除役官兵輔導委員會</div>
-      <h1>雲林縣榮民服務處｜期程提醒登記</h1>
-      <p>登記並經本處確認後，系統將於各階段自動推播 LINE 提醒，遇假日自動提前至前一個上班日通知</p>
+  <header class="hero-header">
+    <div class="hero-inner">
+      <div class="hero-badge-row">
+        <span class="hero-tag">雲林縣榮民服務處｜官方 LINE 服務</span>
+        <span class="user-pill">
+          <span id="liffStatusDot" class="user-dot"></span>
+          <span id="liffUserLabel">LINE 身分連線中...</span>
+        </span>
+      </div>
+      <h1 class="hero-title">業務期程自動提醒登記</h1>
+      <p class="hero-sub">依據您的報名、開訓、完訓或到職日期，自動推算國定假日並於重要期程主動發送 LINE 提醒通知。</p>
     </div>
   </header>
 
   <main class="container">
     
-    <div id="fatalBox" class="banner banner-err hidden"></div>
-
-    
-    <div id="friendWarnBox" class="banner banner-warn hidden">
-      <div style="font-weight:700;margin-bottom:4px;">尚未加入本處官方帳號好友</div>
-      <div>請務必先將本處 LINE 官方帳號加入好友（且未封鎖），否則屆時系統將無法發送提醒通知。</div>
-      <a id="addFriendLink" href="#" target="_blank" class="btn btn-primary btn-sm hidden" style="margin-top:8px;">立即加入官方帳號好友</a>
+    <div class="nav-tabs" role="tablist">
+      <button type="button" id="tabBtnRegister" class="nav-tab active" onclick="switchTab('register')">
+        <span>📅 新增提醒登記</span>
+      </button>
+      <button type="button" id="tabBtnRecords" class="nav-tab" onclick="switchTab('records')">
+        <span>🗂️ 我的提醒紀錄</span>
+        <span id="myRecordsCountBadge" class="tab-count">0</span>
+      </button>
     </div>
 
     
-    <div id="userBar" class="user-bar hidden">
-      <img id="userAvatar" class="user-avatar" alt="頭像">
-      <div class="user-info">
-        <div id="userDisplayName" class="user-name">讀取中...</div>
-        <div class="user-sub">已綁定此 LINE 帳號接收通知</div>
-      </div>
-    </div>
-
     
-    <div id="mainContent" class="hidden">
-      <div class="tabs">
-        <button id="tabBtnForm" type="button" class="tab-btn active" onclick="switchView('form')">新增提醒登記</button>
-        <button id="tabBtnList" type="button" class="tab-btn" onclick="switchView('list')">我的提醒紀錄</button>
+    
+    <section id="viewRegister">
+      
+      <div id="submitSuccessCard" class="card hidden" style="border:2px solid #8CE0B0;background:#F4FBF7;">
+        <div class="card-title" style="color:var(--ok-text);">
+          <span>✅ 已送出提醒登記（待承辦人審核確認）</span>
+          <span id="successCaseIdBadge" class="badge badge-ok"></span>
+        </div>
+        <p class="card-desc" style="color:#2B593F;margin-bottom:10px;">
+          本處承辦人確認同意後，系統即會依下列排程於當日自動推播 LINE 提醒卡片給您：
+        </p>
+        <div id="successStagesList" class="stage-list"></div>
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-teal" style="flex:1;" onclick="switchTab('records')">查看我的提醒紀錄</button>
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="resetFormForNext()">再登記一筆</button>
+        </div>
       </div>
 
       
-      <section id="viewForm">
-        <div id="formCard" class="card">
-          
-          <div id="prefillBanner" class="banner banner-ok hidden" style="margin-bottom:14px;"></div>
+      <div id="registerFormCard" class="card">
+        <h2 class="card-title">1. 選擇辦理業務類別</h2>
+        <p class="card-desc">請先點選業務分區，再選擇您要辦理的補助或服務項目。</p>
 
-          
-          <div style="font-weight:700;font-size:13.5px;color:var(--brown);margin-bottom:8px;">步驟 1：選擇業務類別</div>
-          <div class="group-tabs">
-            <button type="button" class="group-btn active" data-group="榮民就業" onclick="selectGroup('榮民就業')">1. 榮民就業</button>
-            <button type="button" class="group-btn" data-group="二類就業" onclick="selectGroup('二類就業')">2. 二類就業</button>
-            <button type="button" class="group-btn" data-group="訓後就業" onclick="selectGroup('訓後就業')">3. 訓後就業</button>
-            <button type="button" class="group-btn" data-group="就學進修" onclick="selectGroup('就學進修')">4. 就學進修</button>
-            <button type="button" class="group-btn" data-group="就業考試" onclick="selectGroup('就業考試')">5. 就業考試</button>
-            <button type="button" class="group-btn" data-group="職業訓練" onclick="selectGroup('職業訓練')">6. 職業訓練</button>
-          </div>
-
-          
-          <div id="vtcSurveyPanel" class="survey-lookup-box hidden">
-            <div class="survey-lookup-title">已填過 116 年職訓登記問卷？一鍵帶入班名與日期</div>
-            <div class="hint" style="margin-top:0;">輸入填寫問卷時的姓名與聯繫電話末 4 碼，系統立即自動帶入您登記的班別與報名／訓練日期（電話僅供當下核對，不會留存）。</div>
-            <div class="survey-lookup-grid">
-              <input id="vtcLookupName" class="input" type="text" maxlength="30" style="padding:9px 11px;font-size:15px;" placeholder="問卷填寫姓名">
-              <input id="vtcLookupLast4" class="input" type="tel" inputmode="numeric" maxlength="4" style="padding:9px 11px;font-size:15px;text-align:center;" placeholder="電話末4碼">
-            </div>
-            <button id="vtcLookupBtn" type="button" class="btn btn-teal-solid btn-sm" onclick="lookupVtcSurveyData()">查詢並自動帶入問卷資料</button>
-            <div id="vtcMultiWrap" class="hidden" style="margin-top:10px;">
-              <label style="display:block;font-size:12.5px;font-weight:700;color:var(--teal);margin-bottom:4px;">您有多筆問卷登記，可切換選擇：</label>
-              <select id="vtcMultiSelect" class="select" style="padding:8px 34px 8px 10px;font-size:14px;" onchange="applyVtcSurveyMatch(Number(this.value))"></select>
-            </div>
-          </div>
-
-          
-          <div class="field">
-            <label for="applicantName">申請人姓名<span class="req">*</span></label>
-            <input id="applicantName" class="input" type="text" maxlength="30" placeholder="請輸入您的姓名（供提醒訊息稱呼使用）">
-          </div>
-
-          
-          <div class="field">
-            <label for="applyType">申請種類<span class="req">*</span></label>
-            <select id="applyType" class="select" onchange="onApplyTypeChange()">
-              <option value="">-- 請選擇申請種類 --</option>
-            </select>
-            <div id="preselectBadge" class="preselect-pill hidden"></div>
-            <div class="hint">系統將依所選業務，自動展開所有對應階段的提醒排程。</div>
-          </div>
-
-          
-          <details id="officialSchedulePanel" class="helper-details hidden">
-            <summary>
-              <span id="officialScheduleSummaryTitle">官方期程快速帶入（選填）</span>
-              <span class="toggle-hint"></span>
-            </summary>
-            <input id="officialSearchInput" class="input" type="text" style="margin-bottom:8px;padding:9px 11px;font-size:14.5px;" placeholder="輸入關鍵字篩選班隊或考試名稱..." oninput="renderOfficialScheduleOptions()">
-            <select id="officialScheduleSelect" class="select" onchange="onOfficialScheduleSelect()">
-              <option value="">-- 自行輸入日期（清單中無此班隊或考試） --</option>
-            </select>
-            <div id="officialDocLinkWrap" class="hint hidden">
-              <a id="officialDocLink" href="#" target="_blank" style="color:var(--teal);font-weight:700;">查看官方簡章／公告連結</a>
-            </div>
-            <div class="hint">僅退輔會自辦／委辦班隊及考試院期日表支援自動帶入，選擇後會自動填入下方日期與名稱；其餘課程請直接手動輸入。</div>
-          </details>
-
-          
-          <div id="semesterHelperPanel" class="helper-panel hidden">
-            <div class="helper-title">預計入學學期快選（自動帶入補助申請期間）</div>
-            <select id="semesterSelect" class="select" onchange="onSemesterSelect()">
-              <option value="">-- 請選擇預計申請之學期 --</option>
-            </select>
-            <div class="hint">國內正式學籍補助受理期間：第 1 學期為 9/1～10/15；第 2 學期為 2/1～3/15。</div>
-          </div>
-
-          
-          <div id="dynamicDateFields" class="date-grid hidden"></div>
-          <div id="dateHelpHint" class="hint hidden" style="margin-top:-8px;margin-bottom:15px;">
-            若已過報名階段或尚未到職，選填的日期欄位可先留空，系統會自動排入已填寫日期對應的提醒階段。
-          </div>
-
-          
-          <div class="field">
-            <label for="caseNote" id="caseNoteLabel">入職單位（選填）</label>
-            <input id="caseNote" class="input" type="text" maxlength="80" placeholder="請輸入相關單位、班別或考試名稱">
-            <div id="noteExampleHint" class="hint">會顯示在提醒卡片中，方便您辨識不同案件。</div>
-          </div>
-
-          
-          <div id="previewBox" class="preview-box hidden">
-            <div class="preview-title">系統預計提醒時程預覽</div>
-            <div id="previewList"></div>
-          </div>
-
-          <button id="submitBtn" type="button" class="btn btn-primary" onclick="submitReminder()">同意接收提醒並送出登記</button>
+        
+        <div id="groupGridWrap" class="group-grid">
+          <button type="button" class="group-btn active" data-group="職業訓練" onclick="selectLiffGroup('職業訓練')">職業訓練</button>
+          <button type="button" class="group-btn" data-group="就學進修" onclick="selectLiffGroup('就學進修')">就學進修</button>
+          <button type="button" class="group-btn" data-group="就業考試" onclick="selectLiffGroup('就業考試')">就業考試</button>
+          <button type="button" class="group-btn" data-group="訓後就業" onclick="selectLiffGroup('訓後就業')">訓後就業</button>
+          <button type="button" class="group-btn" data-group="榮民就業" onclick="selectLiffGroup('榮民就業')">榮民就業</button>
+          <button type="button" class="group-btn" data-group="二類就業" onclick="selectLiffGroup('二類就業')">二類就業</button>
         </div>
 
         
-        <div id="successCard" class="card hidden">
-          <div class="banner banner-ok" style="margin-bottom:14px;">
-            <div style="font-weight:800;font-size:16px;margin-bottom:4px;">提醒登記已送出（待承辦人確認）</div>
-            <div id="successMeta" style="font-size:13.5px;"></div>
-          </div>
-          <div class="preview-title">預計排入的提醒時程（經承辦人核對同意後正式啟用）：</div>
-          <div id="successStages" style="margin-bottom:14px;"></div>
-          <div class="hint" style="margin-bottom:12px;">
-            提醒：本案將由本處承辦人員核對並點選同意後，正式列入自動推播排程。日後若已辦妥或需取消，皆可至「我的提醒紀錄」隨時調整。
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn" onclick="resetForm()">再登記一筆</button>
-            <button type="button" class="btn btn-primary" onclick="closeLiffWindow()">完成並關閉</button>
-          </div>
+        <div class="field-group">
+          <label class="field-label" for="applyTypeSelect">申請種類<span class="req">*</span></label>
+          <select id="applyTypeSelect" class="select" onchange="onApplyTypeChange()">
+            <option value="">載入業務項目中...</option>
+          </select>
         </div>
-      </section>
 
-      
-      <section id="viewList" class="hidden">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <span class="hint" style="margin:0;">可查看審核進度、取消個別階段或整案提醒</span>
-          <button type="button" class="btn btn-sm" style="width:auto;" onclick="loadMyRecords()">重新整理</button>
+        
+        <div id="vtcSurveyPanel" class="sub-panel hidden">
+          <div class="sub-panel-title">
+            <span>✨ 曾填寫「職訓中心參訓意願問卷」？一鍵帶入期程</span>
+            <span class="badge badge-cyan">跨表自動帶入</span>
+          </div>
+          <p class="hint" style="margin:0 0 10px;color:#2E5A58;">
+            輸入您填寫問卷時的「姓名」與「電話末 4 碼」，系統將自動帶入報名與開訓／結訓日期：
+          </p>
+          <div class="vtc-row">
+            <div>
+              <label class="field-label" style="font-size:12px;">填表姓名</label>
+              <input type="text" id="vtcLookupName" class="input" placeholder="例：王小明">
+            </div>
+            <div>
+              <label class="field-label" style="font-size:12px;">電話末 4 碼</label>
+              <input type="tel" id="vtcLookupPhone4" class="input" maxlength="4" placeholder="例：1234">
+            </div>
+            <button type="button" id="btnVtcLookup" class="btn btn-teal" onclick="doLookupVtcSurvey()">查詢帶入</button>
+          </div>
+          <div id="vtcMatchesWrap" class="vtc-match-list hidden"></div>
         </div>
-        <div id="recordsContainer"></div>
-      </section>
-    </div>
+
+        
+        <div id="officialSchedulePanel" class="sub-panel-coral hidden">
+          <div class="sub-panel-title">
+            <span id="officialPanelTitle">📋 官方公告班隊／考試期程快速帶入</span>
+          </div>
+          <select id="officialScheduleSelect" class="select" onchange="onOfficialScheduleSelect()">
+            <option value="">-- 自行手動選擇日期 --</option>
+          </select>
+          <div id="officialDocLinkWrap" class="hint hidden" style="margin-top:8px;"></div>
+        </div>
+
+        
+        <div id="semesterQuickPanel" class="sub-panel-coral hidden">
+          <div class="sub-panel-title">
+            <span>🎓 學期申請期間快速帶入（大專校院正式學籍）</span>
+          </div>
+          <select id="semesterQuickSelect" class="select" onchange="onSemesterQuickSelect()">
+            <option value="">-- 選擇學期自動帶入申請起訖日 --</option>
+          </select>
+        </div>
+
+        
+        <div id="fullTimeWrap" class="field-group hidden">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:var(--surface-soft);padding:10px 12px;border-radius:10px;border:1px solid var(--border);font-weight:700;font-size:13.5px;color:var(--charcoal);">
+            <input type="checkbox" id="isFullTimeChk" onchange="debouncedPreview()">
+            <span>此班隊屬於「全日制」訓練課程（將一併排入訓後就業促進津貼提醒）</span>
+          </label>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
+
+        <h2 class="card-title">2. 填寫申請人與基準日期</h2>
+        <p class="card-desc">系統將依國定假日表自動避開週末與連假（遇假日自動提前至前一個上班日提醒）。</p>
+
+        
+        <div class="field-group">
+          <label class="field-label" for="applicantNameInput">申請人姓名／稱呼<span class="req">*</span></label>
+          <input type="text" id="applicantNameInput" class="input" maxlength="30" placeholder="例：王先生 或 王小明" oninput="this.classList.remove('input-missing')">
+        </div>
+
+        
+        <div class="field-group">
+          <label class="field-label" id="caseNoteLabel" for="caseNoteInput">訓練單位（選填）</label>
+          <input type="text" id="caseNoteInput" class="input" maxlength="80" placeholder="例：雲林堆高機操作班">
+        </div>
+
+        
+        <div id="dateFieldsWrap"></div>
+
+        
+        <div id="previewScheduleWrap" class="hidden" style="margin-top:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:14px;font-weight:700;color:var(--teal);">🔔 系統為您試算的提醒排程預覽</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="runPreviewSchedule()">重新試算</button>
+          </div>
+          <div id="previewScheduleList" class="stage-list"></div>
+        </div>
+
+        <div style="margin-top:18px;">
+          <button type="button" id="btnSubmitReminder" class="btn btn-primary btn-block" onclick="submitReminderForm()">
+            確認送出提醒登記
+          </button>
+          <div class="hint" style="text-align:center;margin-top:8px;">
+            送出後將由本處承辦人審核確認；您隨時可於「我的提醒紀錄」修改日期或取消後續通知。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    
+    
+    <section id="viewRecords" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <span>我的提醒登記紀錄</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadMyRecords()">🔄 重新整理</button>
+        </div>
+        <p class="card-desc">
+          顯示您目前已登記之「待審核」、「待發送」與近期「已發送」提醒。若為會外職訓課程延期，可直接點選「課程改期」重新推算提醒日。
+        </p>
+        <div id="myRecordsContainer">
+          <div class="hint">正在載入您的提醒紀錄...</div>
+        </div>
+      </div>
+    </section>
 
     <div class="footer-note">
-      雲林縣榮民服務處｜服務專線 05-5322742（週一至週五 08:00–17:00）
+      雲林縣榮民服務處｜服務專線：05-5322742（週一至週五 08:00–17:00）
     </div>
   </main>
 
-<script>
-  const CONFIG = Object.assign({
-    LIFF_ID: '',
-    GAS_API_URL: '',
-    OA_ADD_FRIEND_URL: ''
-  }, window.APP_CONFIG || {});
+  <script>
+    
+    
+    
+    var DEFAULT_GAS_EXEC_URL = '';
+    var DEFAULT_LIFF_ID = '';
 
-  const SESSION_PARAM_KEY = 'PENDING_REMINDER_PARAMS_V64';
-  const VALID_GROUPS = ['榮民就業', '二類就業', '訓後就業', '就學進修', '就業考試', '職業訓練'];
-
-  const GROUP_NOTE_LABELS = {
-    '榮民就業': '入職單位（選填）',
-    '二類就業': '入職單位（選填）',
-    '訓後就業': '入職單位（選填）',
-    '就學進修': '就讀學校（選填）',
-    '就業考試': '考試名稱（選填）',
-    '職業訓練': '訓練單位／班名（選填）'
-  };
-
-  const TYPE_ALIASES = {
-    training:        '會外職訓補助（未申請）',
-    training_ok:     '會外職訓補助（已審核通過）',
-    vtc:             '職訓中心自辦/委外課程',
-    education:       '就讀正式學籍（未就讀）',
-    education_in:    '就讀正式學籍（已就讀）',
-    credit:          '進修大專校院（學分班）',
-    exam:            '就業考試補助',
-    employment:      '榮民就業－已到職',
-    employment_pre:  '榮民就業－未到職',
-    employment2:     '二類就業－已到職',
-    employment2_pre: '二類就業－未到職',
-    posttrain:       '訓後就業'
-  };
-
-  const TYPE_FUZZY_HINTS = {
-    vtc: ['職訓中心', '自辦', '委外'],
-    training: ['會外職訓'],
-    training_ok: ['會外職訓', '審核'],
-    education: ['正式學籍'],
-    credit: ['學分班'],
-    exam: ['考試'],
-    employment: ['榮民就業'],
-    employment2: ['二類就業'],
-    posttrain: ['訓後就業']
-  };
-
-  const GROUP_ALIASES = {
-    '1': '榮民就業', '2': '二類就業', '3': '訓後就業',
-    '4': '就學進修', '5': '就業考試', '6': '職業訓練',
-    veteran: '榮民就業', class2: '二類就業', posttrain: '訓後就業',
-    study: '就學進修', exam: '就業考試', training: '職業訓練'
-  };
-
-  const app = {
-    userId: '',
-    displayName: '',
-    idToken: '',
-    types: [],
-    officialSchedules: [],
-    vtcLookupMatches: [],
-    activeGroup: '榮民就業',
-    selectedScheduleId: '',
-    selectedIsFullTime: false,
-    autoFilledNote: '',
-    urlAlreadyPrefilledDates: false,
-    previewReqSeq: 0
-  };
-
-  function safeDecodeParam(v) {
-    let s = String(v || '').trim();
-    for (let i = 0; i < 2; i++) {
-      if (!/%[0-9A-Fa-f]{2}/.test(s)) break;
-      try {
-        const dec = decodeURIComponent(s);
-        if (dec === s) break;
-        s = dec;
-      } catch (e) { break; }
-    }
-    return s;
-  }
-
-  function extractParamsFromSearch(searchStr) {
-    const sp = new URLSearchParams(searchStr || '');
-    return {
-      type:         safeDecodeParam(sp.get('type')),
-      group:        safeDecodeParam(sp.get('group')),
-      name:         safeDecodeParam(sp.get('name')),
-      note:         safeDecodeParam(sp.get('note') || sp.get('course') || sp.get('className')),
-      regStart:     safeDecodeParam(sp.get('regStart')),
-      regEnd:       safeDecodeParam(sp.get('regEnd')),
-      startDate:    safeDecodeParam(sp.get('startDate')),
-      endDate:      safeDecodeParam(sp.get('endDate')),
-      subsidyStart: safeDecodeParam(sp.get('subsidyStart')),
-      subsidyEnd:   safeDecodeParam(sp.get('subsidyEnd')),
-      ft:           safeDecodeParam(sp.get('ft'))
+    var GROUP_NOTE_LABELS = {
+      '榮民就業': '入職單位（選填）',
+      '二類就業': '入職單位（選填）',
+      '訓後就業': '入職單位（選填）',
+      '就學進修': '就讀學校（選填）',
+      '就業考試': '考試名稱（選填）',
+      '職業訓練': '訓練單位（選填）'
     };
-  }
 
-  function hasAnyParam(obj) {
-    if (!obj) return false;
-    return !!(obj.type || obj.group || obj.name || obj.note ||
-      obj.regStart || obj.regEnd || obj.startDate || obj.endDate || obj.subsidyStart || obj.subsidyEnd);
-  }
+    var state = {
+      activeTab: 'register',
+      selectedGroup: '職業訓練',
+      types: [],
+      officialSchedules: [],
+      selectedScheduleId: '',
+      vtcMatches: [],
+      previewTimer: null,
+      previewSeq: 0,
+      lastPreviewSchedule: [],
+      myRecords: [],
+      liffReady: false,
+      userId: '',
+      displayName: '',
+      idToken: '',
+      accessToken: ''
+    };
 
-  function readInitialParams() {
-    let p = extractParamsFromSearch(window.location.search);
-
-    if (!hasAnyParam(p)) {
-      const topSp = new URLSearchParams(window.location.search);
-      let stateStr = topSp.get('liff.state') || '';
-      if (stateStr) {
-        try {
-          stateStr = safeDecodeParam(stateStr);
-          const qIdx = stateStr.indexOf('?');
-          p = extractParamsFromSearch(qIdx !== -1 ? stateStr.slice(qIdx) : stateStr);
-        } catch (e) {}
-      }
+    
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    if (!hasAnyParam(p)) {
+    function sanitizeSafeUrl(rawUrl) {
+      var s = String(rawUrl || '').trim();
+      if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+      return '#';
+    }
+
+    function buildVerifiedLiffAuthPayload(basePayload) {
+      var payload = Object.assign({ liffApi: true }, basePayload || {});
       try {
-        const saved = sessionStorage.getItem(SESSION_PARAM_KEY) || localStorage.getItem(SESSION_PARAM_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && (!parsed._ts || (Date.now() - parsed._ts) < 10 * 60 * 1000)) {
-            p = parsed;
-          }
+        if (window.liff && liff.isLoggedIn()) {
+          payload.idToken = liff.getIDToken() || state.idToken || '';
+          payload.accessToken = liff.getAccessToken() || state.accessToken || '';
         }
       } catch (e) {}
-    }
-    return p;
-  }
-
-  function cacheInitialParams() {
-    const p = readInitialParams();
-    if (hasAnyParam(p)) {
-      const payload = JSON.stringify(Object.assign({ _ts: Date.now() }, p));
-      try { sessionStorage.setItem(SESSION_PARAM_KEY, payload); } catch (e) {}
-      try { localStorage.setItem(SESSION_PARAM_KEY, payload); } catch (e) {}
-    }
-  }
-
-  function findMatchedTypeByParam(rawType) {
-    const norm = function (s) { return String(s || '').replace(/／/g, '/').trim(); };
-    const key = String(rawType || '').trim().toLowerCase();
-    const aliasTarget = norm(TYPE_ALIASES[key] || rawType);
-
-    let matched = app.types.find(function (t) { return norm(t.applyType) === aliasTarget; }) ||
-      app.types.find(function (t) { return norm(t.applyType).indexOf(aliasTarget) !== -1; });
-
-    if (!matched && TYPE_FUZZY_HINTS[key]) {
-      const hints = TYPE_FUZZY_HINTS[key];
-      matched = app.types.find(function (t) {
-        return hints.some(function (h) { return String(t.applyType || '').indexOf(h) !== -1; });
-      });
-    }
-    return matched || null;
-  }
-
-  function applyPreselectedParams() {
-    const p = readInitialParams();
-    try {
-      sessionStorage.removeItem(SESSION_PARAM_KEY);
-      localStorage.removeItem(SESSION_PARAM_KEY);
-    } catch (e) {}
-    if (!app.types.length) return;
-
-    let selectedTypeName = '';
-
-    if (p.type) {
-      const matched = findMatchedTypeByParam(p.type);
-      if (matched) {
-        selectGroup(matched.liffGroup, true);
-        const sel = document.getElementById('applyType');
-        sel.value = matched.applyType;
-        onApplyTypeChange();
-        selectedTypeName = matched.applyType;
-      } else {
-        selectGroup(app.activeGroup, false);
-      }
-    } else if (p.group) {
-      const targetGroup = GROUP_ALIASES[p.group.toLowerCase()] || p.group;
-      const foundGrp = VALID_GROUPS.find(function (g) { return g === targetGroup || g.indexOf(targetGroup) !== -1; });
-      selectGroup(foundGrp || app.activeGroup, false);
-    } else {
-      selectGroup(app.activeGroup, false);
-    }
-
-    const prefilledSummary = [];
-    if (p.name) {
-      document.getElementById('applicantName').value = p.name.slice(0, 30);
-      document.getElementById('vtcLookupName').value = p.name.slice(0, 30);
-      prefilledSummary.push('姓名：' + p.name.slice(0, 30));
-    }
-    if (p.note) {
-      document.getElementById('caseNote').value = p.note.slice(0, 80);
-      app.autoFilledNote = '';
-      prefilledSummary.push('項目／單位：' + p.note.slice(0, 80));
-    }
-    if (p.ft === '1' || p.ft === 'true' || p.ft === '是') {
-      app.selectedIsFullTime = true;
-    }
-
-    let dateFilled = false;
-    ['regStart', 'regEnd', 'startDate', 'endDate', 'subsidyStart', 'subsidyEnd'].forEach(function (k) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(p[k] || '')) {
-        if (setDateInputIfExists(k, p[k])) dateFilled = true;
-      }
-    });
-
-    const curType = document.getElementById('applyType').value;
-    if (!dateFilled && p.note && curType) {
-      const candidates = getOfficialSchedulesForType(curType).filter(function (s) {
-        return s.name && (p.note.indexOf(s.name) !== -1 || s.name.indexOf(p.note) !== -1);
-      });
-      if (candidates.length === 1) {
-        const sch = candidates[0];
-        app.selectedScheduleId = sch.scheduleId;
-        app.selectedIsFullTime = sch.isFullTime === '是';
-        if (setDateInputIfExists('regStart', sch.regStart)) dateFilled = true;
-        if (setDateInputIfExists('regEnd', sch.regEnd)) dateFilled = true;
-        if (setDateInputIfExists('startDate', sch.startDate)) dateFilled = true;
-        if (setDateInputIfExists('endDate', sch.endDate)) dateFilled = true;
-        const offSel = document.getElementById('officialScheduleSelect');
-        if (offSel) offSel.value = sch.scheduleId;
-      }
+      if (!payload.idToken && state.idToken) payload.idToken = state.idToken;
+      if (!payload.accessToken && state.accessToken) payload.accessToken = state.accessToken;
+      if (!payload.userId && state.userId) payload.userId = state.userId;
+      if (!payload.displayName && state.displayName) payload.displayName = state.displayName;
+      return payload;
     }
 
     
-    if (dateFilled && p.name) {
-      app.urlAlreadyPrefilledDates = true;
-      document.getElementById('vtcSurveyPanel').classList.add('hidden');
+    function getQueryParam(name) {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        return (params.get(name) || '').trim();
+      } catch (e) {
+        return '';
+      }
     }
 
-    if (selectedTypeName) {
-      const pill = document.getElementById('preselectBadge');
-      pill.textContent = '已依連結自動選取：' + selectedTypeName;
-      pill.classList.remove('hidden');
+    function getGasExecUrl() {
+      var cfg = window.YUNLIN_CONFIG || window.PORTAL_CONFIG || {};
+      return getQueryParam('gasUrl') || cfg.GAS_EXEC_URL || DEFAULT_GAS_EXEC_URL || '';
     }
 
-    if (prefilledSummary.length > 0 || dateFilled) {
-      const banner = document.getElementById('prefillBanner');
-      banner.innerHTML =
-        '<div style="font-weight:800;margin-bottom:2px;">已由承辦人員為您預填資料</div>' +
-        (prefilledSummary.length ? ('<div>' + escapeHtml(prefilledSummary.join(' ｜ ')) + '</div>') : '') +
-        '<div style="font-size:12.5px;margin-top:3px;">請核對下方日期無誤後，點擊最下方「同意接收提醒並送出登記」即可。</div>';
-      banner.classList.remove('hidden');
+    function getLiffId() {
+      var cfg = window.YUNLIN_CONFIG || window.PORTAL_CONFIG || {};
+      return getQueryParam('liffId') || cfg.LIFF_ID || DEFAULT_LIFF_ID || '';
     }
 
-    if (dateFilled) {
-      triggerSchedulePreview();
+    function setLoading(show, text) {
+      var mask = document.getElementById('loadingMask');
+      var txt = document.getElementById('loadingText');
+      if (text) txt.textContent = text;
+      if (show) mask.classList.remove('hidden');
+      else mask.classList.add('hidden');
     }
-  }
 
-  
-  
-  
-  async function lookupVtcSurveyData() {
-    const nameEl = document.getElementById('vtcLookupName');
-    const last4El = document.getElementById('vtcLookupLast4');
-    const nameVal = (nameEl.value || document.getElementById('applicantName').value || '').trim();
-    const last4Val = (last4El.value || '').replace(/\D/g, '').trim();
+    function showToast(msg, type) {
+      var box = document.getElementById('toastBox');
+      var el = document.createElement('div');
+      el.className = 'toast ' + (type || '');
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 3400);
+    }
 
-    if (!nameVal) { showToast('請輸入填寫問卷時的姓名'); nameEl.focus(); return; }
-    if (last4Val.length !== 4) { showToast('請輸入聯繫電話末 4 碼'); last4El.focus(); return; }
+    function postLiffApi(action, extraPayload, onSuccess, onFailure) {
+      var bodyObj = buildVerifiedLiffAuthPayload(Object.assign({ action: action }, extraPayload || {}));
 
-    const btn = document.getElementById('vtcLookupBtn');
-    btn.disabled = true;
-    setLoading(true, '正在查詢您的職訓問卷資料...');
-
-    try {
-      const res = await callGasApi({
-        action: 'lookupVtcSurvey',
-        applicantName: nameVal,
-        phoneLast4: last4Val
-      });
-      setLoading(false);
-      btn.disabled = false;
-
-      if (!res.ok || !res.matches || !res.matches.length) {
-        showToast(res.message || '查無相符的問卷紀錄');
+      
+      if (typeof window.__LIFF_MOCK_HANDLER__ === 'function') {
+        setTimeout(function () {
+          try {
+            var res = window.__LIFF_MOCK_HANDLER__(bodyObj);
+            if (onSuccess) onSuccess(res);
+          } catch (err) {
+            if (onFailure) onFailure(err);
+          }
+        }, 60);
         return;
       }
 
-      app.vtcLookupMatches = res.matches;
-      const multiWrap = document.getElementById('vtcMultiWrap');
-      const multiSel = document.getElementById('vtcMultiSelect');
+      var gasUrl = getGasExecUrl();
+      if (!gasUrl) {
+        var errMsg = '尚未於 config.js 設定 GAS_EXEC_URL';
+        if (onFailure) onFailure(new Error(errMsg));
+        else showToast(errMsg, 'err');
+        return;
+      }
 
-      if (res.matches.length > 1) {
-        multiSel.innerHTML = '';
-        res.matches.forEach(function (m, idx) {
-          const opt = document.createElement('option');
-          opt.value = String(idx);
-          opt.textContent = m.note + (m.startDate ? ('｜開訓 ' + m.startDate) : '');
-          multiSel.appendChild(opt);
+      fetch(gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj)
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (onSuccess) onSuccess(data);
+        })
+        .catch(function (err) {
+          if (onFailure) onFailure(err);
+          else showToast('連線異常：' + (err.message || err), 'err');
         });
-        multiWrap.classList.remove('hidden');
-      } else {
-        multiWrap.classList.add('hidden');
-      }
-
-      applyVtcSurveyMatch(0);
-    } catch (err) {
-      setLoading(false);
-      btn.disabled = false;
-      showToast('查詢異常：' + (err.message || err));
     }
-  }
-
-  function applyVtcSurveyMatch(idx) {
-    const m = (app.vtcLookupMatches || [])[idx];
-    if (!m) return;
 
     
-    const curType = document.getElementById('applyType').value;
-    if (!curType || curType.indexOf('職訓中心') === -1) {
-      const vtcType = findMatchedTypeByParam('vtc');
-      if (vtcType) {
-        selectGroup(vtcType.liffGroup, true);
-        document.getElementById('applyType').value = vtcType.applyType;
-        onApplyTypeChange();
-      }
-    }
-
-    if (m.applicantName) document.getElementById('applicantName').value = m.applicantName;
-    if (m.note) {
-      document.getElementById('caseNote').value = m.note;
-      app.autoFilledNote = '';
-    }
-
-    let filledAny = false;
-    if (setDateInputIfExists('regStart', m.regStart)) filledAny = true;
-    if (setDateInputIfExists('regEnd', m.regEnd)) filledAny = true;
-    if (setDateInputIfExists('startDate', m.startDate)) filledAny = true;
-    if (setDateInputIfExists('endDate', m.endDate)) filledAny = true;
-
-    const banner = document.getElementById('prefillBanner');
-    banner.innerHTML =
-      '<div style="font-weight:800;margin-bottom:2px;">已從問卷自動帶入您的登記資料</div>' +
-      '<div>姓名：' + escapeHtml(m.applicantName) + ' ｜ 班別：' + escapeHtml(m.note) + '</div>' +
-      (m.batchText ? ('<div style="font-size:12.5px;margin-top:2px;">梯次：' + escapeHtml(m.batchText) + '</div>') : '') +
-      '<div style="font-size:12.5px;margin-top:3px;">請核對下方日期無誤後，點擊最下方「同意接收提醒並送出登記」即可完成。</div>';
-    banner.classList.remove('hidden');
-
-    showToast('已自動帶入班名與報名／訓練日期');
-    if (filledAny) triggerSchedulePreview();
-  }
-
-  window.addEventListener('DOMContentLoaded', initApp);
-
-  async function initApp() {
-    cacheInitialParams();
-
-    if (!CONFIG.LIFF_ID || !CONFIG.GAS_API_URL ||
-        CONFIG.GAS_API_URL.indexOf('script.google.com') === -1 ||
-        CONFIG.GAS_API_URL.indexOf('請貼上') !== -1) {
-      showFatal('尚未完成設定：請先確認 GitHub 根目錄的 config.js 已填入正確的 LIFF_ID 與 GAS_API_URL。');
-      return;
-    }
-
-    try {
-      setLoading(true, '正在驗證 LINE 登入狀態...');
-      await liff.init({ liffId: CONFIG.LIFF_ID });
-      cacheInitialParams();
-
-      if (!liff.isLoggedIn()) {
-        liff.login({ redirectUri: window.location.href });
-        return;
-      }
-
-      const profile = await liff.getProfile();
-      app.userId = profile.userId || '';
-      app.displayName = profile.displayName || '';
-      app.idToken = liff.getIDToken() || '';
-
-      document.getElementById('userDisplayName').textContent = (app.displayName || 'LINE 使用者') + ' 您好';
-      if (profile.pictureUrl) {
-        document.getElementById('userAvatar').src = profile.pictureUrl;
-      } else {
-        document.getElementById('userAvatar').classList.add('hidden');
-      }
-      document.getElementById('userBar').classList.remove('hidden');
-
-      try {
-        const fs = await liff.getFriendship();
-        if (fs && fs.friendFlag === false) {
-          document.getElementById('friendWarnBox').classList.remove('hidden');
-          if (CONFIG.OA_ADD_FRIEND_URL) {
-            const lk = document.getElementById('addFriendLink');
-            lk.href = CONFIG.OA_ADD_FRIEND_URL;
-            lk.classList.remove('hidden');
-          }
-        }
-      } catch (e) {}
-
-      setLoading(true, '正在載入業務項目與官方期程...');
-      const typeRes = await callGasApi({ action: 'getTypes' });
-      if (!typeRes.ok) {
-        showFatal('載入申請種類失敗：' + (typeRes.message || '請稍後再試'));
-        return;
-      }
-
-      app.types = typeRes.types || [];
-      app.officialSchedules = typeRes.officialSchedules || [];
+    function initLiffAndLoad() {
       buildSemesterOptions();
-      applyPreselectedParams();
+      var liffId = getLiffId();
+      var userLabel = document.getElementById('liffUserLabel');
+      var dot = document.getElementById('liffStatusDot');
 
-      document.getElementById('mainContent').classList.remove('hidden');
-      setLoading(false);
-    } catch (err) {
-      showFatal('LIFF 初始化失敗：' + (err.message || err) + '。請確認已從 LINE 內開啟連結，且 Endpoint URL 設定正確。');
+      if (!window.liff || !liffId) {
+        userLabel.textContent = state.displayName || '瀏覽器預覽模式';
+        dot.style.background = '#FBBF24';
+        loadInitialTypes();
+        return;
+      }
+
+      liff.init({ liffId: liffId })
+        .then(function () {
+          state.liffReady = true;
+          if (!liff.isLoggedIn()) {
+            if (liff.isInClient()) {
+              userLabel.textContent = 'LINE 內部驗證中';
+            } else {
+              liff.login({ redirectUri: window.location.href });
+              return;
+            }
+          }
+          state.idToken = liff.getIDToken() || '';
+          state.accessToken = liff.getAccessToken() || '';
+          return liff.getProfile();
+        })
+        .then(function (profile) {
+          if (profile && profile.userId) {
+            state.userId = profile.userId;
+            state.displayName = profile.displayName || '';
+            userLabel.textContent = (profile.displayName || 'LINE 使用者') + '（已驗證）';
+            dot.style.background = '#34D399';
+            var nameInp = document.getElementById('applicantNameInput');
+            if (nameInp && !nameInp.value.trim() && profile.displayName) {
+              nameInp.value = profile.displayName;
+            }
+          }
+          loadInitialTypes();
+        })
+        .catch(function () {
+          userLabel.textContent = '請由 LINE 內點擊連結開啟';
+          dot.style.background = '#F87171';
+          loadInitialTypes();
+        });
     }
-  }
 
-  async function callGasApi(payload) {
-    const body = Object.assign({
-      liffApi: true,
-      idToken: app.idToken,
-      userId: app.userId,
-      displayName: app.displayName
-    }, payload);
+    function loadInitialTypes() {
+      setLoading(true, '載入業務期程規則中...');
+      postLiffApi('getTypes', {}, function (res) {
+        setLoading(false);
+        if (!res || !res.ok) {
+          showToast((res && res.message) || '載入業務規則失敗', 'err');
+          return;
+        }
+        state.types = res.types || [];
+        state.officialSchedules = res.officialSchedules || [];
 
-    const res = await fetch(CONFIG.GAS_API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(body)
-    });
+        var initGroup = getQueryParam('group');
+        var initType = getQueryParam('type');
+        if (initType) {
+          var foundT = state.types.find(function (t) { return t.applyType === initType; });
+          if (foundT && foundT.liffGroup) initGroup = foundT.liffGroup;
+        }
+        selectLiffGroup(initGroup || state.selectedGroup || '職業訓練', initType);
 
-    if (!res.ok) throw new Error('伺服器回應異常（HTTP ' + res.status + '）');
-    return await res.json();
-  }
+        if (state.userId || state.idToken || state.accessToken || typeof window.__LIFF_MOCK_HANDLER__ === 'function') {
+          loadMyRecords(true);
+        }
+      }, function (err) {
+        setLoading(false);
+        showToast('無法連線至提醒伺服器：' + (err.message || err), 'err');
+      });
+    }
 
-  function updateNoteFieldLabel(groupName) {
-    document.getElementById('caseNoteLabel').textContent = GROUP_NOTE_LABELS[groupName] || '案件備註（選填）';
-  }
+    
+    function switchTab(tab) {
+      state.activeTab = tab;
+      var btnReg = document.getElementById('tabBtnRegister');
+      var btnRec = document.getElementById('tabBtnRecords');
+      var viewReg = document.getElementById('viewRegister');
+      var viewRec = document.getElementById('viewRecords');
 
-  function selectGroup(groupName, skipAutoSelect) {
-    app.activeGroup = groupName;
-    document.querySelectorAll('.group-btn').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-group') === groupName);
-    });
-    updateNoteFieldLabel(groupName);
-    const scoped = renderTypeOptionsForActiveGroup();
-    clearDynamicSections();
+      if (tab === 'records') {
+        btnReg.classList.remove('active');
+        btnRec.classList.add('active');
+        viewReg.classList.add('hidden');
+        viewRec.classList.remove('hidden');
+        loadMyRecords();
+      } else {
+        btnRec.classList.remove('active');
+        btnReg.classList.add('active');
+        viewRec.classList.add('hidden');
+        viewReg.classList.remove('hidden');
+      }
+    }
 
-    if (!skipAutoSelect && scoped.length === 1) {
-      document.getElementById('applyType').value = scoped[0].applyType;
+    function selectLiffGroup(groupName, preferredApplyType) {
+      state.selectedGroup = groupName;
+      document.querySelectorAll('#groupGridWrap .group-btn').forEach(function (btn) {
+        if (btn.getAttribute('data-group') === groupName) btn.classList.add('active');
+        else btn.classList.remove('active');
+      });
+
+      document.getElementById('caseNoteLabel').textContent = GROUP_NOTE_LABELS[groupName] || '案件備註（選填）';
+
+      var sel = document.getElementById('applyTypeSelect');
+      var scoped = state.types.filter(function (t) { return t.liffGroup === groupName; });
+      sel.innerHTML = '<option value="">-- 請選擇申請種類 --</option>';
+      scoped.forEach(function (t) {
+        var opt = document.createElement('option');
+        opt.value = t.applyType;
+        opt.textContent = t.applyType + '（共 ' + (t.visibleStageCount || t.totalStageCount || 1) + ' 階段提醒）';
+        sel.appendChild(opt);
+      });
+
+      if (preferredApplyType && scoped.some(function (t) { return t.applyType === preferredApplyType; })) {
+        sel.value = preferredApplyType;
+      } else if (scoped.length === 1) {
+        sel.value = scoped[0].applyType;
+      }
       onApplyTypeChange();
     }
-  }
 
-  function renderTypeOptionsForActiveGroup() {
-    const sel = document.getElementById('applyType');
-    const scoped = app.types.filter(function (t) { return t.liffGroup === app.activeGroup; });
-    sel.innerHTML = '<option value="">-- 請選擇申請種類 --</option>';
-    scoped.forEach(function (t) {
-      const opt = document.createElement('option');
-      opt.value = t.applyType;
-      const cntLabel = t.visibleStageCount > 0 ? ('（' + t.visibleStageCount + ' 階段提醒）') : '';
-      opt.textContent = t.applyType + cntLabel;
-      sel.appendChild(opt);
-    });
-    return scoped;
-  }
+    function onApplyTypeChange() {
+      var applyType = document.getElementById('applyTypeSelect').value;
+      var found = state.types.find(function (t) { return t.applyType === applyType; });
 
-  function clearDynamicSections() {
-    app.selectedScheduleId = '';
-    app.selectedIsFullTime = false;
-    document.getElementById('preselectBadge').classList.add('hidden');
-    document.getElementById('vtcSurveyPanel').classList.add('hidden');
+      var vtcPanel = document.getElementById('vtcSurveyPanel');
+      var offPanel = document.getElementById('officialSchedulePanel');
+      var semPanel = document.getElementById('semesterQuickPanel');
+      var ftWrap = document.getElementById('fullTimeWrap');
+      var dateWrap = document.getElementById('dateFieldsWrap');
+      var previewWrap = document.getElementById('previewScheduleWrap');
 
-    const schPanel = document.getElementById('officialSchedulePanel');
-    schPanel.classList.add('hidden');
-    schPanel.removeAttribute('open');
+      state.selectedScheduleId = '';
+      state.lastPreviewSchedule = [];
+      dateWrap.innerHTML = '';
+      previewWrap.classList.add('hidden');
+      vtcPanel.classList.add('hidden');
+      offPanel.classList.add('hidden');
+      semPanel.classList.add('hidden');
+      ftWrap.classList.add('hidden');
+      document.getElementById('officialDocLinkWrap').classList.add('hidden');
 
-    document.getElementById('semesterHelperPanel').classList.add('hidden');
-    document.getElementById('dynamicDateFields').classList.add('hidden');
-    document.getElementById('dynamicDateFields').innerHTML = '';
-    document.getElementById('dateHelpHint').classList.add('hidden');
-    document.getElementById('previewBox').classList.add('hidden');
-    document.getElementById('previewList').innerHTML = '';
+      if (!found) return;
 
-    const noteEl = document.getElementById('caseNote');
-    if (noteEl.value.trim() && noteEl.value.trim() === app.autoFilledNote) {
-      noteEl.value = '';
-      app.autoFilledNote = '';
+      if (found.noteExample) {
+        document.getElementById('caseNoteInput').placeholder = found.noteExample;
+      }
+
+      
+      if (applyType.indexOf('職訓中心') !== -1) {
+        vtcPanel.classList.remove('hidden');
+        ftWrap.classList.remove('hidden');
+        var curName = document.getElementById('applicantNameInput').value.trim();
+        var vtcNameInp = document.getElementById('vtcLookupName');
+        if (curName && !vtcNameInp.value.trim()) vtcNameInp.value = curName;
+      }
+
+      
+      if (applyType.indexOf('正式學籍') !== -1) {
+        document.getElementById('semesterQuickSelect').value = '';
+        semPanel.classList.remove('hidden');
+      }
+
+      
+      var matchingSch = state.officialSchedules.filter(function (s) {
+        return s.status !== '停用' && s.applyType === applyType;
+      });
+      if (matchingSch.length > 0) {
+        var offSel = document.getElementById('officialScheduleSelect');
+        offSel.innerHTML = '<option value="">-- 點此選擇官方公告班隊／期程（共 ' + matchingSch.length + ' 筆） --</option>';
+        matchingSch.forEach(function (s) {
+          var opt = document.createElement('option');
+          opt.value = s.scheduleId;
+          opt.textContent = s.name + (s.startDate ? ('｜開訓/考試 ' + s.startDate) : '');
+          offSel.appendChild(opt);
+        });
+        document.getElementById('officialPanelTitle').textContent = '📋 官方公告期程快速帶入（' + matchingSch.length + ' 筆）';
+        offPanel.classList.remove('hidden');
+      }
+
+      
+      var fields = found.dateFields || [{ key: 'startDate', label: '基準日期', optional: false }];
+      fields.forEach(function (f) {
+        var div = document.createElement('div');
+        div.className = 'field-group';
+        div.innerHTML =
+          '<label class="field-label" for="liffDate_' + escapeHtml(f.key) + '">' +
+            escapeHtml(f.label) +
+            (f.optional ? '<span class="opt">（選填）</span>' : '<span class="req">*</span>') +
+          '</label>' +
+          '<input type="date" id="liffDate_' + escapeHtml(f.key) + '" class="input liff-date-inp" ' +
+            'data-key="' + escapeHtml(f.key) + '" data-optional="' + (f.optional ? 'true' : 'false') + '" ' +
+            'onchange="this.classList.remove(\'input-missing\');debouncedPreview()">';
+        dateWrap.appendChild(div);
+      });
     }
-    noteEl.placeholder = '請輸入' + (GROUP_NOTE_LABELS[app.activeGroup] || '備註').replace('（選填）', '');
-    document.getElementById('noteExampleHint').textContent = '會顯示在提醒卡片中，方便您辨識不同案件。';
-  }
-
-  function onApplyTypeChange() {
-    const typeVal = document.getElementById('applyType').value;
-    clearDynamicSections();
-    if (!typeVal) return;
-
-    const found = app.types.find(function (t) { return t.applyType === typeVal; });
-    if (!found) return;
-
-    updateNoteFieldLabel(found.liffGroup || app.activeGroup);
 
     
-    if (typeVal.indexOf('職訓中心') !== -1 && !app.urlAlreadyPrefilledDates) {
-      document.getElementById('vtcSurveyPanel').classList.remove('hidden');
-    }
-
-    if (found.noteExample) {
-      document.getElementById('caseNote').placeholder = found.noteExample;
-      document.getElementById('noteExampleHint').textContent = '填寫範例：' + found.noteExample;
-    }
-
-    const matchingSch = getOfficialSchedulesForType(typeVal);
-    if (matchingSch.length > 0) {
-      document.getElementById('officialScheduleSummaryTitle').textContent =
-        '官方期程快速帶入（選填｜共 ' + matchingSch.length + ' 筆可選）';
-      document.getElementById('officialSearchInput').value = '';
-      document.getElementById('officialDocLinkWrap').classList.add('hidden');
-      renderOfficialScheduleOptions();
-      const schPanel = document.getElementById('officialSchedulePanel');
-      schPanel.removeAttribute('open');
-      schPanel.classList.remove('hidden');
-    }
-
-    if (typeVal.indexOf('正式學籍') !== -1) {
-      document.getElementById('semesterSelect').value = '';
-      document.getElementById('semesterHelperPanel').classList.remove('hidden');
-    }
-
-    const dateWrap = document.getElementById('dynamicDateFields');
-    const fields = found.dateFields || [{ key: 'startDate', label: '基準日期', optional: false }];
-    dateWrap.innerHTML = '';
-    fields.forEach(function (f) {
-      const div = document.createElement('div');
-      div.className = 'field';
-      const optBadge = f.optional
-        ? '<span class="opt-tag">（選填）</span>'
-        : '<span class="req">*</span>';
-      div.innerHTML =
-        '<label for="date_' + escapeHtml(f.key) + '">' + escapeHtml(f.label) + optBadge + '</label>' +
-        '<input id="date_' + escapeHtml(f.key) + '" class="input dyn-date-input" type="date" data-key="' + escapeHtml(f.key) + '" onchange="onDateInputChange()">';
-      dateWrap.appendChild(div);
-    });
-    dateWrap.classList.remove('hidden');
-
-    if (fields.length > 1) {
-      document.getElementById('dateHelpHint').classList.remove('hidden');
-    }
-  }
-
-  function getOfficialSchedulesForType(applyType) {
-    return (app.officialSchedules || []).filter(function (s) {
-      return s.applyType === applyType;
-    });
-  }
-
-  function renderOfficialScheduleOptions() {
-    const typeVal = document.getElementById('applyType').value;
-    const kw = (document.getElementById('officialSearchInput').value || '').trim().toLowerCase();
-    const sel = document.getElementById('officialScheduleSelect');
-    const prev = sel.value;
-
-    const list = getOfficialSchedulesForType(typeVal).filter(function (s) {
-      if (!kw) return true;
-      return (s.name + ' ' + s.sourceType).toLowerCase().indexOf(kw) !== -1;
-    });
-
-    sel.innerHTML = '<option value="">-- 自行輸入日期（清單中無此班隊或考試） --</option>';
-    list.forEach(function (s) {
-      const opt = document.createElement('option');
-      opt.value = s.scheduleId;
-      const dateTag = s.startDate ? ('｜' + s.startDate) : (s.regEnd ? ('｜報名迄 ' + s.regEnd) : '');
-      opt.textContent = s.name + dateTag;
-      sel.appendChild(opt);
-    });
-    if (prev && list.some(function (s) { return s.scheduleId === prev; })) sel.value = prev;
-  }
-
-  function onOfficialScheduleSelect() {
-    const schId = document.getElementById('officialScheduleSelect').value;
-    const docWrap = document.getElementById('officialDocLinkWrap');
-
-    if (!schId) {
-      app.selectedScheduleId = '';
-      app.selectedIsFullTime = false;
-      docWrap.classList.add('hidden');
-      return;
-    }
-
-    const found = (app.officialSchedules || []).find(function (s) { return s.scheduleId === schId; });
-    if (!found) return;
-
-    app.selectedScheduleId = found.scheduleId;
-    app.selectedIsFullTime = found.isFullTime === '是';
-
-    setDateInputIfExists('regStart', found.regStart);
-    setDateInputIfExists('regEnd', found.regEnd);
-    setDateInputIfExists('startDate', found.startDate);
-    setDateInputIfExists('endDate', found.endDate);
-
-    const noteEl = document.getElementById('caseNote');
-    const autoText = found.sourceType && found.sourceType.indexOf('職訓中心') !== -1 && found.name.indexOf('職訓中心') === -1
-      ? ('退輔會職訓中心－' + found.name)
-      : found.name;
-    noteEl.value = autoText;
-    app.autoFilledNote = autoText;
-
-    if (found.docUrl && /^https?:\/\//i.test(found.docUrl)) {
-      document.getElementById('officialDocLink').href = found.docUrl;
-      docWrap.classList.remove('hidden');
-    } else {
-      docWrap.classList.add('hidden');
-    }
-
-    showToast('已自動帶入「' + found.name + '」期程與名稱');
-    triggerSchedulePreview();
-  }
-
-  function buildSemesterOptions() {
-    const sel = document.getElementById('semesterSelect');
-    const nowYear = new Date().getFullYear();
-    const list = [];
-
-    for (let y = nowYear; y <= nowYear + 2; y++) {
-      const rocSecond = y - 1911 - 1;
-      list.push({
-        label: rocSecond + ' 學年第 2 學期（' + y + '/02/01 ～ ' + y + '/03/15）',
-        start: y + '-02-01',
-        end: y + '-03-15'
-      });
-      const rocFirst = y - 1911;
-      list.push({
-        label: rocFirst + ' 學年第 1 學期（' + y + '/09/01 ～ ' + y + '/10/15）',
-        start: y + '-09-01',
-        end: y + '-10-15'
-      });
-    }
-
-    sel.innerHTML = '<option value="">-- 請選擇預計申請之學期 --</option>';
-    list.forEach(function (item) {
-      const opt = document.createElement('option');
-      opt.value = item.start + '|' + item.end;
-      opt.textContent = item.label;
-      sel.appendChild(opt);
-    });
-  }
-
-  function onSemesterSelect() {
-    const val = document.getElementById('semesterSelect').value;
-    if (!val || val.indexOf('|') === -1) return;
-    const parts = val.split('|');
-    setDateInputIfExists('subsidyStart', parts[0]);
-    setDateInputIfExists('subsidyEnd', parts[1]);
-    triggerSchedulePreview();
-  }
-
-  function setDateInputIfExists(key, isoVal) {
-    const el = document.getElementById('date_' + key);
-    if (el && /^\d{4}-\d{2}-\d{2}$/.test(String(isoVal || '').trim())) {
-      el.value = String(isoVal).trim();
-      return true;
-    }
-    return false;
-  }
-
-  function collectInputDates() {
-    const dates = {};
-    document.querySelectorAll('.dyn-date-input').forEach(function (inp) {
-      const k = inp.getAttribute('data-key');
-      const v = String(inp.value || '').trim();
-      if (k && /^\d{4}-\d{2}-\d{2}$/.test(v)) dates[k] = v;
-    });
-    return dates;
-  }
-
-  function onDateInputChange() {
-    triggerSchedulePreview();
-  }
-
-  async function triggerSchedulePreview() {
-    const typeVal = document.getElementById('applyType').value;
-    const dates = collectInputDates();
-    const previewBox = document.getElementById('previewBox');
-    const previewList = document.getElementById('previewList');
-
-    if (!typeVal || !Object.keys(dates).length) {
-      previewBox.classList.add('hidden');
-      previewList.innerHTML = '';
-      return;
-    }
-
-    const reqId = ++app.previewReqSeq;
-    previewBox.classList.remove('hidden');
-    previewList.innerHTML = '<div class="hint" style="margin:0;">正在依國定假日表試算各階段提醒日期...</div>';
-
-    try {
-      const res = await callGasApi({
-        action: 'preview',
-        applyType: typeVal,
-        dates: dates,
-        isFullTime: app.selectedIsFullTime
-      });
-      if (reqId !== app.previewReqSeq) return;
-
-      if (!res.ok || !res.schedule || !res.schedule.length) {
-        previewList.innerHTML = '<div class="hint" style="margin:0;">目前填入的日期尚無對應排程，請繼續填寫其他日期欄位。</div>';
+    function doLookupVtcSurvey() {
+      var nameVal = (document.getElementById('vtcLookupName').value || '').trim();
+      var phone4 = (document.getElementById('vtcLookupPhone4').value || '').replace(/\D/g, '').trim();
+      if (!nameVal) {
+        showToast('請輸入填寫問卷時的姓名', 'err');
+        return;
+      }
+      if (phone4.length !== 4) {
+        showToast('請輸入聯繫電話末 4 碼（4 位數字）', 'err');
         return;
       }
 
-      previewList.innerHTML = res.schedule.map(function (st) {
-        const badges = [];
-        if (st.isPast) {
-          badges.push('<span class="badge badge-off">已過期（將自動略過）</span>');
-        } else {
-          badges.push('<span class="badge badge-ok">預計 ' + escapeHtml(st.remindDate) + ' ' + escapeHtml(st.sendHour) + ':00 通知</span>');
+      setLoading(true, '正在跨表查詢職訓問卷期程...');
+      postLiffApi('lookupVtcSurvey', { applicantName: nameVal, phoneLast4: phone4 }, function (res) {
+        setLoading(false);
+        var wrap = document.getElementById('vtcMatchesWrap');
+        wrap.innerHTML = '';
+        if (!res || !res.ok || !res.matches || !res.matches.length) {
+          wrap.classList.add('hidden');
+          showToast((res && res.message) || '查無相符的問卷紀錄', 'err');
+          return;
         }
-        if (st.wasShifted) badges.push('<span class="badge badge-warn">遇假日提前</span>');
-        const deadlineText = (st.deadlineDate && st.deadlineDate !== st.baseDate)
-          ? ('｜截止日：<strong>' + escapeHtml(st.deadlineDate) + '</strong>')
-          : '';
-        return '<div class="stage-item' + (st.isPast ? ' past' : '') + '">' +
-          '<div class="stage-name">' + escapeHtml(st.stageName) + '</div>' +
-          '<div class="stage-meta">' + badges.join('') + deadlineText + '</div>' +
-        '</div>';
-      }).join('');
-    } catch (err) {
-      if (reqId !== app.previewReqSeq) return;
-      previewList.innerHTML = '<div class="hint" style="color:var(--err-text);">試算連線異常，送出時系統仍會自動精準計算。</div>';
+        state.vtcMatches = res.matches;
+        wrap.classList.remove('hidden');
+
+        res.matches.forEach(function (m, idx) {
+          var item = document.createElement('div');
+          item.className = 'vtc-match-item';
+          var dateSummary = [];
+          if (m.regStart || m.regEnd) dateSummary.push('報名：' + (m.regStart || '?') + ' ~ ' + (m.regEnd || '?'));
+          if (m.startDate || m.endDate) dateSummary.push('訓練：' + (m.startDate || '?') + ' ~ ' + (m.endDate || '?'));
+          item.innerHTML =
+            '<div>' +
+              '<div style="font-weight:700;color:var(--charcoal);font-size:13.5px;">' + escapeHtml(m.note || m.course || '職訓班隊') + '</div>' +
+              '<div style="font-size:12px;color:var(--muted);">' + escapeHtml(dateSummary.join(' ｜ ') || m.batchText || '已匹配問卷紀錄') + '</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-teal btn-sm" onclick="applyVtcMatch(' + idx + ')">套用</button>';
+          wrap.appendChild(item);
+        });
+
+        if (res.matches.length === 1) {
+          applyVtcMatch(0);
+        } else {
+          showToast('找到 ' + res.matches.length + ' 筆報名梯次，請點選「套用」', 'ok');
+        }
+      }, function (err) {
+        setLoading(false);
+        showToast('問卷查詢失敗：' + (err.message || err), 'err');
+      });
     }
-  }
 
-  async function submitReminder() {
-    const applicantName = (document.getElementById('applicantName').value || '').trim();
-    const applyType = document.getElementById('applyType').value;
-    const caseNote = (document.getElementById('caseNote').value || '').trim();
-    const dates = collectInputDates();
+    function applyVtcMatch(idx) {
+      var m = state.vtcMatches[idx];
+      if (!m) return;
+      if (m.applicantName) document.getElementById('applicantNameInput').value = m.applicantName;
+      if (m.note || m.course) document.getElementById('caseNoteInput').value = m.note || m.course;
 
-    if (!applicantName) { showToast('請填寫申請人姓名'); return; }
-    if (!applyType) { showToast('請選擇申請種類'); return; }
-    if (!Object.keys(dates).length) { showToast('請至少填寫一個日期'); return; }
+      setDateInputValue('regStart', m.regStart);
+      setDateInputValue('regEnd', m.regEnd);
+      setDateInputValue('startDate', m.startDate);
+      setDateInputValue('endDate', m.endDate);
+      document.getElementById('isFullTimeChk').checked = true;
 
-    const btn = document.getElementById('submitBtn');
-    btn.disabled = true;
-    setLoading(true, '正在送出登記並計算各階段提醒日...');
+      showToast('已自動帶入「' + (m.note || m.course) + '」期程！', 'ok');
+      runPreviewSchedule();
+    }
 
-    try {
-      const res = await callGasApi({
-        action: 'submit',
+    function onOfficialScheduleSelect() {
+      var schId = document.getElementById('officialScheduleSelect').value;
+      state.selectedScheduleId = schId;
+      var docWrap = document.getElementById('officialDocLinkWrap');
+      docWrap.classList.add('hidden');
+      if (!schId) return;
+
+      var found = state.officialSchedules.find(function (s) { return s.scheduleId === schId; });
+      if (!found) return;
+
+      setDateInputValue('regStart', found.regStart);
+      setDateInputValue('regEnd', found.regEnd);
+      setDateInputValue('startDate', found.startDate);
+      setDateInputValue('endDate', found.endDate);
+
+      if (found.isFullTime === '是') {
+        document.getElementById('isFullTimeChk').checked = true;
+      }
+      if (found.name) {
+        document.getElementById('caseNoteInput').value = found.name;
+      }
+
+      var safeHref = sanitizeSafeUrl(found.docUrl);
+      if (found.docUrl && safeHref !== '#') {
+        docWrap.innerHTML = '📎 官方簡章／公告：<a href="' + escapeHtml(safeHref) + '" target="_blank" rel="noopener noreferrer" style="color:var(--teal);font-weight:700;">點此開啟簡章網頁</a>';
+        docWrap.classList.remove('hidden');
+      }
+
+      runPreviewSchedule();
+    }
+
+    function buildSemesterOptions() {
+      var sel = document.getElementById('semesterQuickSelect');
+      if (!sel) return;
+      var nowYear = new Date().getFullYear();
+      sel.innerHTML = '<option value="">-- 選擇學期自動帶入補助申請起訖日 --</option>';
+      for (var y = nowYear; y <= nowYear + 2; y++) {
+        var opt2 = document.createElement('option');
+        opt2.value = y + '-02-01|' + y + '-03-15';
+        opt2.textContent = (y - 1912) + ' 學年第 2 學期（' + y + '/02/01 ～ ' + y + '/03/15）';
+        sel.appendChild(opt2);
+
+        var opt1 = document.createElement('option');
+        opt1.value = y + '-09-01|' + y + '-10-15';
+        opt1.textContent = (y - 1911) + ' 學年第 1 學期（' + y + '/09/01 ～ ' + y + '/10/15）';
+        sel.appendChild(opt1);
+      }
+    }
+
+    function onSemesterQuickSelect() {
+      var val = document.getElementById('semesterQuickSelect').value;
+      if (!val || val.indexOf('|') === -1) return;
+      var parts = val.split('|');
+      setDateInputValue('subsidyStart', parts[0]);
+      setDateInputValue('subsidyEnd', parts[1]);
+      runPreviewSchedule();
+    }
+
+    function setDateInputValue(key, val) {
+      var el = document.getElementById('liffDate_' + key);
+      if (el && /^\d{4}-\d{2}-\d{2}$/.test(String(val || ''))) {
+        el.value = val;
+        el.classList.remove('input-missing');
+      }
+    }
+
+    function collectInputDates() {
+      var dates = {};
+      document.querySelectorAll('.liff-date-inp').forEach(function (inp) {
+        var k = inp.getAttribute('data-key');
+        var v = String(inp.value || '').trim();
+        if (k && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+          dates[k] = v;
+        }
+      });
+      return dates;
+    }
+
+    
+    function debouncedPreview() {
+      clearTimeout(state.previewTimer);
+      state.previewTimer = setTimeout(function () {
+        var dates = collectInputDates();
+        if (Object.keys(dates).length > 0 && document.getElementById('applyTypeSelect').value) {
+          runPreviewSchedule();
+        }
+      }, 320);
+    }
+
+    function runPreviewSchedule() {
+      var applyType = document.getElementById('applyTypeSelect').value;
+      var dates = collectInputDates();
+      if (!applyType || !Object.keys(dates).length) return;
+
+      var seq = ++state.previewSeq;
+      var wrap = document.getElementById('previewScheduleWrap');
+      var listEl = document.getElementById('previewScheduleList');
+      wrap.classList.remove('hidden');
+      listEl.innerHTML = '<div class="hint">正在依國定假日表試算各階段提醒日...</div>';
+
+      postLiffApi('preview', {
+        applyType: applyType,
+        dates: dates,
+        isFullTime: document.getElementById('isFullTimeChk').checked
+      }, function (res) {
+        if (seq !== state.previewSeq) return;
+        if (!res || !res.ok || !res.schedule || !res.schedule.length) {
+          listEl.innerHTML = '<div class="hint" style="color:var(--err-text);">目前填入的日期尚無對應提醒階段，請確認必填日期是否完整。</div>';
+          return;
+        }
+        state.lastPreviewSchedule = res.schedule;
+        renderScheduleItems(listEl, res.schedule);
+      });
+    }
+
+    function renderScheduleItems(container, scheduleList) {
+      container.innerHTML = '';
+      (scheduleList || []).forEach(function (st) {
+        var isPast = st.isPast || st.status === '已略過(過期)';
+        var div = document.createElement('div');
+        div.className = 'stage-item' + (isPast ? ' past' : '');
+        div.innerHTML =
+          '<div class="stage-head">' +
+            '<span class="stage-name">' + escapeHtml(st.stageName) + '</span>' +
+            '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+              (st.wasShifted ? '<span class="badge badge-warn">遇假日提前</span>' : '') +
+              (isPast
+                ? '<span class="badge badge-off">日期已過（自動略過）</span>'
+                : '<span class="badge badge-ok">預計 ' + escapeHtml(st.remindDate) + ' ' + escapeHtml(st.sendHour || '09') + ':00 推播</span>') +
+            '</div>' +
+          '</div>' +
+          '<div class="stage-meta">' +
+            (st.baseDate ? '<span>基準日：' + escapeHtml(st.baseDate) + '</span>' : '') +
+            (st.deadlineDate && st.deadlineDate !== st.baseDate ? '<span style="color:var(--primary-dark);font-weight:700;">截止日：' + escapeHtml(st.deadlineDate) + '</span>' : '') +
+          '</div>';
+        container.appendChild(div);
+      });
+    }
+
+    
+    function submitReminderForm() {
+      var applicantName = (document.getElementById('applicantNameInput').value || '').trim();
+      var applyType = document.getElementById('applyTypeSelect').value;
+      var caseNote = (document.getElementById('caseNoteInput').value || '').trim();
+      var dates = collectInputDates();
+
+      if (!applicantName) {
+        document.getElementById('applicantNameInput').classList.add('input-missing');
+        showToast('請填寫申請人姓名或稱呼', 'err');
+        return;
+      }
+      if (!applyType) {
+        showToast('請選擇申請種類', 'err');
+        return;
+      }
+      if (!Object.keys(dates).length) {
+        showToast('請至少填寫一個基準日期', 'err');
+        return;
+      }
+
+      setLoading(true, '正在送出提醒登記...');
+      postLiffApi('submit', {
         applicantName: applicantName,
         applyType: applyType,
         caseNote: caseNote,
-        dates: dates,
-        scheduleId: app.selectedScheduleId,
-        isFullTime: app.selectedIsFullTime
+        scheduleId: state.selectedScheduleId,
+        isFullTime: document.getElementById('isFullTimeChk').checked,
+        dates: dates
+      }, function (res) {
+        setLoading(false);
+        if (!res || !res.ok) {
+          showToast((res && res.message) || '送出登記失敗', 'err');
+          return;
+        }
+        showToast('✅ 提醒登記已送出！', 'ok');
+        document.getElementById('successCaseIdBadge').textContent = '案號 ' + (res.caseId || '');
+        renderScheduleItems(document.getElementById('successStagesList'), res.stages || state.lastPreviewSchedule);
+        document.getElementById('submitSuccessCard').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        loadMyRecords(true);
+      }, function (err) {
+        setLoading(false);
+        showToast('送出異常：' + (err.message || err), 'err');
       });
-
-      setLoading(false);
-      btn.disabled = false;
-
-      if (!res.ok) {
-        showToast(res.message || '登記失敗，請稍後再試');
-        return;
-      }
-
-      const noteLabelClean = (GROUP_NOTE_LABELS[app.activeGroup] || '案件備註').replace('（選填）', '');
-      document.getElementById('successMeta').innerHTML =
-        '案件編號：<strong>' + escapeHtml(res.caseId) + '</strong><br>' +
-        '申請人：' + escapeHtml(res.applicantName) + '｜業務：' + escapeHtml(res.applyType) +
-        (caseNote ? ('<br>' + escapeHtml(noteLabelClean) + '：' + escapeHtml(caseNote)) : '');
-
-      const stages = res.stages || [];
-      document.getElementById('successStages').innerHTML = stages.length
-        ? stages.map(function (st) {
-            const isSkipped = st.status === '已略過(過期)';
-            const bCls = isSkipped ? 'badge-off' : (st.status === '待審核' ? 'badge-warn' : 'badge-ok');
-            return '<div class="stage-item' + (isSkipped ? ' past' : '') + '">' +
-              '<div class="stage-name">' + escapeHtml(st.stageName) + '</div>' +
-              '<div class="stage-meta">' +
-                '<span class="badge ' + bCls + '">' + escapeHtml(st.status) + '</span>' +
-                escapeHtml(st.remindDate) + ' ' + escapeHtml(st.sendHour) + ':00' +
-                (st.wasShifted ? ' <span class="badge badge-warn">遇假日提前</span>' : '') +
-              '</div>' +
-            '</div>';
-          }).join('')
-        : '<div class="hint">已成功送出，待承辦人員確認後正式啟用。</div>';
-
-      document.getElementById('formCard').classList.add('hidden');
-      document.getElementById('successCard').classList.remove('hidden');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (err) {
-      setLoading(false);
-      btn.disabled = false;
-      showToast('送出異常：' + (err.message || err));
     }
-  }
 
-  function resetForm() {
-    app.urlAlreadyPrefilledDates = false;
-    document.getElementById('prefillBanner').classList.add('hidden');
-    document.getElementById('caseNote').value = '';
-    document.getElementById('vtcMultiWrap').classList.add('hidden');
-    app.autoFilledNote = '';
-    selectGroup(app.activeGroup, false);
-    document.getElementById('successCard').classList.add('hidden');
-    document.getElementById('formCard').classList.remove('hidden');
-  }
-
-  function closeLiffWindow() {
-    if (typeof liff !== 'undefined' && liff.isInClient()) {
-      liff.closeWindow();
-    } else {
-      showToast('登記已完成，您可以關閉此分頁');
+    function resetFormForNext() {
+      document.getElementById('submitSuccessCard').classList.add('hidden');
+      document.getElementById('caseNoteInput').value = '';
+      document.querySelectorAll('.liff-date-inp').forEach(function (inp) { inp.value = ''; });
+      document.getElementById('previewScheduleWrap').classList.add('hidden');
     }
-  }
 
-  function switchView(view) {
-    const isForm = view === 'form';
-    document.getElementById('tabBtnForm').classList.toggle('active', isForm);
-    document.getElementById('tabBtnList').classList.toggle('active', !isForm);
-    document.getElementById('viewForm').classList.toggle('hidden', !isForm);
-    document.getElementById('viewList').classList.toggle('hidden', isForm);
-    if (!isForm) loadMyRecords();
-  }
+    
+    function loadMyRecords(silent) {
+      var container = document.getElementById('myRecordsContainer');
+      if (!silent) {
+        container.innerHTML = '<div class="hint">正在載入您的提醒紀錄...</div>';
+      }
+      postLiffApi('myRecords', {}, function (res) {
+        if (!res || !res.ok) {
+          if (!silent) {
+            container.innerHTML = '<div class="hint" style="color:var(--err-text);">' + escapeHtml((res && res.message) || '請於 LINE App 內開啟以讀取個人提醒紀錄。') + '</div>';
+          }
+          return;
+        }
+        state.myRecords = res.records || [];
+        updateMyRecordsBadge();
+        renderMyRecords();
+      });
+    }
 
-  async function loadMyRecords() {
-    const wrap = document.getElementById('recordsContainer');
-    wrap.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">載入您的提醒紀錄中...</div>';
+    function updateMyRecordsBadge() {
+      var caseMap = {};
+      (state.myRecords || []).forEach(function (r) {
+        if (r.caseId) caseMap[r.caseId] = true;
+      });
+      document.getElementById('myRecordsCountBadge').textContent = String(Object.keys(caseMap).length);
+    }
 
-    try {
-      const res = await callGasApi({ action: 'myRecords' });
-      if (!res.ok) {
-        wrap.innerHTML = '<div class="banner banner-err">' + escapeHtml(res.message || '讀取紀錄失敗') + '</div>';
+    function renderMyRecords() {
+      var container = document.getElementById('myRecordsContainer');
+      container.innerHTML = '';
+
+      if (!state.myRecords.length) {
+        container.innerHTML = '<div class="hint" style="padding:18px 0;text-align:center;">目前尚無登記中的提醒紀錄。</div>';
         return;
       }
 
-      const records = res.records || [];
-      if (!records.length) {
-        wrap.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:28px 16px;">目前尚無進行中的提醒紀錄。<br>請點選上方「新增提醒登記」建立排程。</div>';
-        return;
-      }
-
-      const caseOrder = [];
-      const caseMap = {};
-      records.forEach(function (r) {
-        const cid = r.caseId || ('ROW_' + r.rowIndex);
-        if (!caseMap[cid]) {
-          caseOrder.push(cid);
-          caseMap[cid] = {
+      
+      var grouped = [];
+      var byCase = {};
+      state.myRecords.forEach(function (r) {
+        var cid = r.caseId || ('ROW_' + r.rowIndex);
+        if (!byCase[cid]) {
+          byCase[cid] = {
             caseId: cid,
-            applicantName: r.applicantName,
             applyType: r.applyType,
+            applicantName: r.applicantName,
             caseNote: r.caseNote,
             baseDate: r.baseDate,
+            createdAt: r.createdAt,
             items: []
           };
+          grouped.push(byCase[cid]);
         }
-        caseMap[cid].items.push(r);
+        byCase[cid].items.push(r);
       });
 
-      wrap.innerHTML = '';
-      caseOrder.forEach(function (cid) {
-        const grp = caseMap[cid];
-        const hasPending = grp.items.some(function (it) { return it.status === '待發送' || it.status === '待審核'; });
-        const isExtTraining = String(grp.applyType || '').indexOf('會外職訓') !== -1;
+      grouped.forEach(function (g) {
+        var hasPending = g.items.some(function (x) { return x.status === '待審核' || x.status === '待發送'; });
+        var isExtTrain = String(g.applyType || '').indexOf('會外職訓') !== -1;
 
-        const card = document.createElement('div');
+        var card = document.createElement('div');
         card.className = 'case-card';
 
-        const head = document.createElement('div');
-        head.className = 'case-head';
-        head.innerHTML =
-          '<div>' +
-            '<div class="case-title">' + escapeHtml(grp.applyType) + '</div>' +
-            '<div class="case-sub">申請人：' + escapeHtml(grp.applicantName || '-') +
-              (grp.caseNote ? ('｜' + escapeHtml(grp.caseNote)) : '') + '</div>' +
+        var stagesHtml = g.items.map(function (item) {
+          var badgeClass = item.status === '待發送' ? 'badge-ok' : (item.status === '待審核' ? 'badge-warn' : 'badge-off');
+          var canCancelStage = (item.status === '待審核' || item.status === '待發送') && g.items.length > 1;
+          return (
+            '<div class="stage-item" style="margin-bottom:6px;">' +
+              '<div class="stage-head">' +
+                '<span class="stage-name">' + escapeHtml(item.stageName) + '</span>' +
+                '<div style="display:flex;align-items:center;gap:6px;">' +
+                  '<span class="badge ' + badgeClass + '">' + escapeHtml(item.status) + '</span>' +
+                  (canCancelStage
+                    ? '<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11.5px;" onclick="doCancelSingleStage(\'' + escapeHtml(g.caseId) + '\',' + Number(item.rowIndex) + ')">略過此階段</button>'
+                    : '') +
+                '</div>' +
+              '</div>' +
+              '<div class="stage-meta">' +
+                '<span>提醒日：<strong>' + escapeHtml(item.remindDate) + ' ' + escapeHtml(item.sendHour || '09') + ':00</strong></span>' +
+                (item.deadlineDate && item.deadlineDate !== item.baseDate ? '<span style="color:var(--primary-dark);">截止日：' + escapeHtml(item.deadlineDate) + '</span>' : '') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        var rescheduleHtml = (isExtTrain && hasPending)
+          ? (
+            '<div class="reschedule-box">' +
+              '<div style="font-size:12.5px;font-weight:700;color:var(--day-text);margin-bottom:6px;">📅 會外職訓課程延期／改期重算</div>' +
+              '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+                '<input type="date" id="reschedDate_' + escapeHtml(g.caseId) + '" class="input" style="flex:1;min-width:140px;padding:6px 10px;font-size:13.5px;" value="' + escapeHtml(g.baseDate || '') + '">' +
+                '<button type="button" class="btn btn-teal btn-sm" onclick="doRescheduleCase(\'' + escapeHtml(g.caseId) + '\')">更新基準日並重算</button>' +
+              '</div>' +
+            '</div>'
+          )
+          : '';
+
+        card.innerHTML =
+          '<div class="case-header">' +
+            '<div>' +
+              '<h3 class="case-title">' + escapeHtml(g.applyType) + (g.caseNote ? ('｜' + escapeHtml(g.caseNote)) : '') + '</h3>' +
+              '<p class="case-sub">申請人：' + escapeHtml(g.applicantName) + ' ｜ 案號：' + escapeHtml(g.caseId) + '</p>' +
+            '</div>' +
+            (hasPending
+              ? '<button type="button" class="btn btn-danger btn-sm" onclick="doCancelWholeCase(\'' + escapeHtml(g.caseId) + '\')">已辦妥／取消全案</button>'
+              : '<span class="badge badge-off">已處理完畢</span>') +
           '</div>' +
-          '<span class="badge badge-teal">' + escapeHtml(grp.caseId) + '</span>';
-        card.appendChild(head);
+          rescheduleHtml +
+          '<div>' + stagesHtml + '</div>';
 
-        grp.items.forEach(function (it) {
-          const stDiv = document.createElement('div');
-          stDiv.className = 'stage-item';
-          stDiv.style.marginBottom = '6px';
-
-          const topRow = document.createElement('div');
-          topRow.className = 'stage-top';
-
-          const nameDiv = document.createElement('div');
-          nameDiv.className = 'stage-name';
-          nameDiv.textContent = it.stageName;
-          topRow.appendChild(nameDiv);
-
-          if (it.status === '待發送' || it.status === '待審核') {
-            const stCancelBtn = document.createElement('button');
-            stCancelBtn.type = 'button';
-            stCancelBtn.className = 'btn btn-danger btn-xs';
-            stCancelBtn.textContent = '取消此階段';
-            stCancelBtn.onclick = function () { cancelMyStage(grp.caseId, it.rowIndex, it.stageName); };
-            topRow.appendChild(stCancelBtn);
-          }
-
-          let cls = 'badge-warn';
-          let stText = it.status;
-          if (it.status === '已發送') cls = 'badge-ok';
-          else if (it.status === '待審核') { cls = 'badge-warn'; stText = '待承辦人審核'; }
-          else if (it.status === '待發送') cls = 'badge-teal';
-
-          const metaDiv = document.createElement('div');
-          metaDiv.className = 'stage-meta';
-          metaDiv.innerHTML =
-            '<span class="badge ' + cls + '">' + escapeHtml(stText) + '</span>' +
-            escapeHtml(it.remindDate) + ' ' + escapeHtml(it.sendHour) + ':00' +
-            (it.deadlineDate && it.deadlineDate !== it.baseDate ? ('｜截止：' + escapeHtml(it.deadlineDate)) : '');
-
-          stDiv.appendChild(topRow);
-          stDiv.appendChild(metaDiv);
-          card.appendChild(stDiv);
-        });
-
-        if (hasPending) {
-          const actWrap = document.createElement('div');
-          actWrap.className = 'case-actions';
-
-          if (isExtTraining) {
-            const reschBoxId = 'resch_' + cid.replace(/[^a-zA-Z0-9_-]/g, '');
-            const dateInputId = 'reschDate_' + cid.replace(/[^a-zA-Z0-9_-]/g, '');
-            const isApproved = grp.applyType.indexOf('已審核') !== -1;
-            const datePromptLabel = isApproved ? '設定新的「結訓日期」（將自動重算核銷提醒日）' : '設定新的「預定開訓日期」（將自動重算備案提醒日）';
-
-            const openReschBtn = document.createElement('button');
-            openReschBtn.type = 'button';
-            openReschBtn.className = 'btn btn-teal btn-sm';
-            openReschBtn.textContent = '會外職訓延期／修改日期';
-            openReschBtn.onclick = function () {
-              const box = document.getElementById(reschBoxId);
-              if (box) box.classList.toggle('hidden');
-            };
-            actWrap.appendChild(openReschBtn);
-
-            const reschBox = document.createElement('div');
-            reschBox.id = reschBoxId;
-            reschBox.className = 'reschedule-box hidden';
-            reschBox.innerHTML =
-              '<label for="' + dateInputId + '">' + escapeHtml(datePromptLabel) + '</label>' +
-              '<input id="' + dateInputId + '" type="date" class="input" style="padding:9px 11px;margin-bottom:8px;" value="' + escapeHtml(grp.baseDate || '') + '">' +
-              '<button type="button" class="btn btn-primary btn-sm">確認延期並重算提醒日</button>';
-
-            reschBox.querySelector('button').onclick = function () {
-              const newVal = (document.getElementById(dateInputId).value || '').trim();
-              rescheduleMyExtTraining(grp.caseId, newVal);
-            };
-            actWrap.appendChild(reschBox);
-          }
-
-          const cancelAllBtn = document.createElement('button');
-          cancelAllBtn.type = 'button';
-          cancelAllBtn.className = 'btn btn-danger btn-sm';
-          cancelAllBtn.textContent = '已辦妥或無需再提醒（取消本案全部後續通知）';
-          cancelAllBtn.onclick = function () { cancelMyCase(grp.caseId); };
-          actWrap.appendChild(cancelAllBtn);
-
-          card.appendChild(actWrap);
-        }
-
-        wrap.appendChild(card);
+        container.appendChild(card);
       });
-    } catch (err) {
-      wrap.innerHTML = '<div class="banner banner-err">讀取異常：' + escapeHtml(err.message || err) + '</div>';
     }
-  }
 
-  async function cancelMyStage(caseId, rowIndex, stageName) {
-    if (!confirm('確定要取消「' + stageName + '」這一階段的提醒嗎？（其他階段仍會保留通知）')) return;
-    setLoading(true, '正在取消此階段提醒...');
-    try {
-      const res = await callGasApi({ action: 'cancelStage', caseId: caseId, rowIndex: rowIndex });
-      setLoading(false);
-      if (res.ok) { showToast('已取消「' + stageName + '」提醒'); loadMyRecords(); }
-      else showToast(res.message || '取消失敗');
-    } catch (err) { setLoading(false); showToast('取消異常：' + (err.message || err)); }
-  }
+    function doCancelWholeCase(caseId) {
+      if (!confirm('確定要取消本案（' + caseId + '）所有後續尚未發送的提醒通知嗎？')) return;
+      setLoading(true, '正在取消後續提醒...');
+      postLiffApi('cancelCase', { caseId: caseId }, function (res) {
+        setLoading(false);
+        if (res && res.ok) {
+          showToast('已取消本案後續 ' + (res.canceledCount || 0) + ' 則提醒', 'ok');
+          loadMyRecords();
+        } else {
+          showToast((res && res.message) || '取消失敗', 'err');
+        }
+      });
+    }
 
-  async function cancelMyCase(caseId) {
-    if (!confirm('確定要取消此案件（' + caseId + '）所有尚未發送的後續提醒嗎？')) return;
-    setLoading(true, '正在取消本案後續提醒...');
-    try {
-      const res = await callGasApi({ action: 'cancelCase', caseId: caseId });
-      setLoading(false);
-      if (res.ok) { showToast('已為您取消後續 ' + (res.canceledCount || 0) + ' 則提醒'); loadMyRecords(); }
-      else showToast(res.message || '取消失敗');
-    } catch (err) { setLoading(false); showToast('取消異常：' + (err.message || err)); }
-  }
+    function doCancelSingleStage(caseId, rowIndex) {
+      if (!confirm('確定要取消此單一階段的提醒嗎？')) return;
+      setLoading(true, '正在取消此階段提醒...');
+      postLiffApi('cancelStage', { caseId: caseId, rowIndex: rowIndex }, function (res) {
+        setLoading(false);
+        if (res && res.ok) {
+          showToast('已取消此階段提醒', 'ok');
+          loadMyRecords();
+        } else {
+          showToast((res && res.message) || '取消失敗', 'err');
+        }
+      });
+    }
 
-  async function rescheduleMyExtTraining(caseId, newDate) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) { showToast('請選擇正確的新日期'); return; }
-    if (!confirm('確定要將此筆會外職訓案件延期至 ' + newDate + ' 並自動重算後續提醒日嗎？')) return;
-    setLoading(true, '正在依國定假日表重算延期後的提醒日...');
-    try {
-      const res = await callGasApi({ action: 'rescheduleCase', caseId: caseId, newDate: newDate });
-      setLoading(false);
-      if (res.ok) { showToast('已更新日期至 ' + res.newDate + '，重算 ' + (res.updatedCount || 0) + ' 個階段提醒'); loadMyRecords(); }
-      else showToast(res.message || '延期更新失敗');
-    } catch (err) { setLoading(false); showToast('延期異常：' + (err.message || err)); }
-  }
+    function doRescheduleCase(caseId) {
+      var inp = document.getElementById('reschedDate_' + caseId);
+      var newDate = inp ? String(inp.value || '').trim() : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+        showToast('請選擇正確的新基準日期', 'err');
+        return;
+      }
+      setLoading(true, '正在重新推算各階段提醒日...');
+      postLiffApi('rescheduleCase', { caseId: caseId, newDate: newDate }, function (res) {
+        setLoading(false);
+        if (res && res.ok) {
+          showToast('已更新基準日為 ' + res.newDate + '（重算 ' + res.updatedCount + ' 個階段）', 'ok');
+          loadMyRecords();
+        } else {
+          showToast((res && res.message) || '改期重算失敗', 'err');
+        }
+      });
+    }
 
-  function setLoading(show, text) {
-    if (text) document.getElementById('loadingText').textContent = text;
-    document.getElementById('loadingMask').classList.toggle('hidden', !show);
-  }
-
-  function showFatal(msg) {
-    setLoading(false);
-    const box = document.getElementById('fatalBox');
-    box.textContent = msg;
-    box.classList.remove('hidden');
-  }
-
-  let toastTimer = null;
-  function showToast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.classList.remove('hidden');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 3000);
-  }
-
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-</script>
+    window.addEventListener('DOMContentLoaded', initLiffAndLoad);
+  </script>
 </body>
 </html>
