@@ -610,13 +610,27 @@
     }
 
     function getGasExecUrl() {
-      var cfg = window.YUNLIN_CONFIG || window.PORTAL_CONFIG || {};
-      return getQueryParam('gasUrl') || cfg.GAS_EXEC_URL || DEFAULT_GAS_EXEC_URL || '';
+      var q = getQueryParam('gasUrl') || getQueryParam('api');
+      if (q) return q;
+      var cfg = window.YUNLIN_CONFIG || window.PORTAL_CONFIG || window.APP_CONFIG || window.GAS_CONFIG || window.CONFIG || {};
+      var fromCfg = cfg.GAS_EXEC_URL || cfg.GAS_API_URL || cfg.GAS_URL || cfg.WEB_APP_URL || cfg.gasUrl || cfg.apiUrl || cfg.execUrl || '';
+      if (fromCfg) return fromCfg;
+      if (typeof GAS_EXEC_URL !== 'undefined' && GAS_EXEC_URL) return GAS_EXEC_URL;
+      if (typeof GAS_API_URL !== 'undefined' && GAS_API_URL) return GAS_API_URL;
+      if (typeof GAS_URL !== 'undefined' && GAS_URL) return GAS_URL;
+      if (typeof WEB_APP_URL !== 'undefined' && WEB_APP_URL) return WEB_APP_URL;
+      if (typeof API_URL !== 'undefined' && API_URL) return API_URL;
+      return window.GAS_EXEC_URL || window.GAS_API_URL || window.GAS_URL || window.WEB_APP_URL || DEFAULT_GAS_EXEC_URL || '';
     }
 
     function getLiffId() {
-      var cfg = window.YUNLIN_CONFIG || window.PORTAL_CONFIG || {};
-      return getQueryParam('liffId') || cfg.LIFF_ID || DEFAULT_LIFF_ID || '';
+      var q = getQueryParam('liffId') || getQueryParam('liff');
+      if (q) return q;
+      var cfg = window.YUNLIN_CONFIG || window.PORTAL_CONFIG || window.APP_CONFIG || window.GAS_CONFIG || window.CONFIG || {};
+      var fromCfg = cfg.LIFF_ID || cfg.liffId || cfg.LIFF_CHANNEL_ID || '';
+      if (fromCfg) return fromCfg;
+      if (typeof LIFF_ID !== 'undefined' && LIFF_ID) return LIFF_ID;
+      return window.LIFF_ID || DEFAULT_LIFF_ID || '';
     }
 
     function setLoading(show, text) {
