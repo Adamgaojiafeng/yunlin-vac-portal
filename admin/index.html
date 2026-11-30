@@ -539,7 +539,7 @@
     .stat-label { font-size: 12px; color: var(--muted); }
     .stat-val { font-size: 15.5px; font-weight: 700; margin-top: 4px; color: var(--charcoal); }
   </style>
-</head>
+<script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
 <body>
 
   
@@ -2604,6 +2604,12 @@
       .replace(/'/g, '&#39;');
   }
 
+  function sanitizeSafeUrl(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+    return '#';
+  }
+
   function getFaqKey(item) { return item.category + '::' + item.rowIndex; }
 
   function setLoading(show, text) {
@@ -4466,8 +4472,9 @@
       const tr = document.createElement('tr');
       const regRange = [s.regStart || '-', s.regEnd || '-'].join(' ~ ');
       const runRange = [s.startDate || '-', s.endDate || '-'].join(' ~ ');
-      const nameHtml = s.docUrl
-        ? ('<a href="' + escapeHtml(s.docUrl) + '" target="_blank" style="color:var(--charcoal);font-weight:600;">' + escapeHtml(s.name) + '</a>')
+      const safeDocHref = sanitizeSafeUrl(s.docUrl);
+      const nameHtml = (s.docUrl && safeDocHref !== '#')
+        ? ('<a href="' + escapeHtml(safeDocHref) + '" target="_blank" rel="noopener noreferrer" style="color:var(--charcoal);font-weight:600;">' + escapeHtml(s.name) + '</a>')
         : ('<strong>' + escapeHtml(s.name) + '</strong>');
 
       tr.innerHTML =
@@ -5513,7 +5520,7 @@
       const cls = r.status === 'OK' ? 'badge-on' : (r.status === 'WARN' ? 'badge-warn' : 'badge-err');
       return '<tr><td>' + escapeHtml(r.checkedAt) + '</td><td>' + escapeHtml(r.category) + '</td><td>第 ' + r.rowIndex + ' 列 ' + escapeHtml(r.colName) + '</td>' +
         '<td><span class="badge ' + cls + '">' + escapeHtml(r.status) + '</span></td>' +
-        '<td style="word-break:break-all;max-width:320px;"><a href="' + escapeHtml(r.url) + '" target="_blank">' + escapeHtml(r.url) + '</a></td><td>' + escapeHtml(r.detail) + '</td></tr>';
+        '<td style="word-break:break-all;max-width:320px;"><a href="' + escapeHtml(sanitizeSafeUrl(r.url)) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.url) + '</a></td><td>' + escapeHtml(r.detail) + '</td></tr>';
     }).join('');
   }
 
