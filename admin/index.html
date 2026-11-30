@@ -811,7 +811,27 @@
                 <option value="已結案取消">已取消</option>
                 <option value="發送失敗">發送失敗</option>
               </select>
+              <select id="remRecGradFilter" class="select" style="width:auto;" onchange="renderReminderRecords()">
+                <option value="ALL">全部畢業年度</option>
+                <option value="GRADUATED">🎓 已畢業人員（可發送問卷）</option>
+                <option value="EDU_ALL">🎓 全部就學進修名單</option>
+                <option value="114">🎓 114年畢業 (2025)</option>
+                <option value="115">🎓 115年畢業 (2026)</option>
+                <option value="116">🎓 116年畢業 (2027)</option>
+                <option value="117">🎓 117年畢業 (2028)</option>
+                <option value="118">🎓 118年畢業 (2029)</option>
+              </select>
               <input id="remRecSearch" class="input" style="flex:1;min-width:140px;" placeholder="搜尋姓名、暱稱或單位..." oninput="renderReminderRecords()">
+            </div>
+            <div class="toolbar-group" style="margin-bottom:10px;padding:7px 10px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border);justify-content:space-between;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--charcoal);cursor:pointer;">
+                <input type="checkbox" id="remRecSelectAllChk" onchange="toggleSelectAllReminderCases(this.checked)">
+                <span>全選目前篩選名單</span>
+                <span id="remRecSelectedBadge" class="badge badge-cyan">已勾選 0 人</span>
+              </label>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-primary btn-xs" onclick="openGradSurveyModal()">🎓 群組發送畢業問卷／自訂訊息</button>
+              </div>
             </div>
             <div id="remRecCountLabel" class="hint" style="margin:-4px 0 10px;"></div>
 
@@ -1967,6 +1987,92 @@
       </div>
     </div>
   </div>
+  
+  <div id="gradSurveyModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:680px;">
+      <div class="modal-head">
+        <h3>🎓 畢業人員線上問卷／群組訊息發送</h3>
+        <button class="btn btn-ghost btn-xs" onclick="closeModal('gradSurveyModal')">關閉</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-bar ok" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span id="gradSurveyRecipientSummary">已勾選 0 位發送對象</span>
+          <div class="toolbar-group">
+            <select id="gradModalQuickYearSelect" class="select" style="width:auto;padding:4px 8px;font-size:12.5px;" onchange="applyGradModalQuickFilter(this.value)">
+              <option value="">-- 快速依畢業年度重選名單 --</option>
+              <option value="GRADUATED">勾選全部「已畢業人員」</option>
+              <option value="EDU_ALL">勾選全部「就學進修人員」</option>
+              <option value="114">勾選 114 年畢業 (2025)</option>
+              <option value="115">勾選 115 年畢業 (2026)</option>
+              <option value="116">勾選 116 年畢業 (2027)</option>
+              <option value="117">勾選 117 年畢業 (2028)</option>
+              <option value="118">勾選 118 年畢業 (2029)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="gradSurveyRecipientTags" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;max-height:92px;overflow-y:auto;padding:8px;border-radius:8px;background:var(--surface-soft);border:1px solid var(--border);"></div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label">快速套用問卷／關懷範本</label>
+            <select id="gradSurveyPresetSelect" class="select" onchange="applyGradSurveyPreset(this.value)">
+              <option value="SURVEY">🎓 畢業生就業暨進修現況線上問卷（預設）</option>
+              <option value="EMP">💼 畢業後就業媒合與穩定就業津貼通知</option>
+              <option value="EXAM_VTC">📝 畢業後國家考試／職訓補助關懷通知</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">LINE 提醒卡片標題</label>
+            <input id="gradSurveyTitle" class="input" maxlength="48" value="大專校院畢業生關懷暨線上問卷調查" oninput="updateGradSurveyPreview()">
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label class="field-label">自訂發送訊息內容（點選標籤可插入動態欄位）</label>
+          <div class="emoji-bar" style="margin-bottom:6px;">
+            <button type="button" class="var-chip" onclick="insertGradSurveyVar('{稱呼}')">{稱呼}</button>
+            <button type="button" class="var-chip" onclick="insertGradSurveyVar('{姓名}')">{姓名}</button>
+            <button type="button" class="var-chip" onclick="insertGradSurveyVar('{申請種類}')">{申請種類}</button>
+            <button type="button" class="var-chip" onclick="insertGradSurveyVar('{備註}')">{備註}</button>
+            <button type="button" class="var-chip" onclick="insertGradSurveyVar('{畢業年度}')">{畢業年度}</button>
+          </div>
+          <textarea id="gradSurveyBody" class="textarea" style="min-height:115px;" oninput="updateGradSurveyPreview()"></textarea>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label">按鈕 1 文字（線上問卷／LIFF）</label>
+            <input id="gradSurveyBtnLabel" class="input" maxlength="36" value="填寫畢業生線上問卷" oninput="updateGradSurveyPreview()">
+          </div>
+          <div>
+            <label class="field-label">按鈕 1 網址（LIFF 問卷或 Google 表單網址）</label>
+            <input id="gradSurveyBtnUrl" class="input" placeholder="https://liff.line.me/... 或問卷網址" oninput="updateGradSurveyPreview()">
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label">按鈕 2 文字（選填）</label>
+            <input id="gradSurveyBtnLabel2" class="input" maxlength="36" placeholder="例：查看就業媒合與職訓補助" oninput="updateGradSurveyPreview()">
+          </div>
+          <div>
+            <label class="field-label">按鈕 2 網址（選填）</label>
+            <input id="gradSurveyBtnUrl2" class="input" placeholder="https://..." oninput="updateGradSurveyPreview()">
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label">發送卡片即時預覽</label>
+          <div id="gradSurveyLivePreview" class="flex-preview-card" style="min-height:84px;white-space:pre-wrap;font-size:12.5px;"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="closeModal('gradSurveyModal')">取消</button>
+        <button type="button" id="gradSurveySendBtn" class="btn btn-primary" onclick="sendBatchGradSurveyUI()">確認群組發送 LINE 訊息</button>
+      </div>
+    </div>
+  </div>
 
 
 <script>
@@ -2887,6 +2993,7 @@
 
       wrap.appendChild(card);
     });
+    updateRemRecSelectedBadge();
   }
 
   function setManualReminderStatusUI(item, newStatus) {
@@ -4103,9 +4210,29 @@
       }
     }
 
+    const gradFilterEl = document.getElementById('remRecGradFilter');
+    const gradFilter = gradFilterEl ? (gradFilterEl.value || 'ALL') : 'ALL';
+
+    scopedCases.forEach(function (c) {
+      c.userId = (c.items[0] && c.items[0].userId) || '';
+      c.gradInfo = parseCaseGraduationInfo(c);
+    });
+    refreshGradFilterOptions(scopedCases);
+
     const filteredCases = scopedCases.filter(function (c) {
       if (stFilter !== 'ALL') {
         if (!c.items.some(function (it) { return it.status === stFilter; })) return false;
+      }
+      if (gradFilter !== 'ALL') {
+        const g = c.gradInfo || {};
+        const isEdu = String(c.applyType || '').indexOf('正式學籍') !== -1 || String(c.applyType || '').indexOf('大專') !== -1 || g.hasGrad;
+        if (gradFilter === 'EDU_ALL') {
+          if (!isEdu) return false;
+        } else if (gradFilter === 'GRADUATED') {
+          if (!g.isGraduated) return false;
+        } else {
+          if (String(g.rocYear || '') !== String(gradFilter)) return false;
+        }
       }
       if (q) {
         const stageText = c.items.map(function (it) { return it.stageName + ' ' + it.remindDate + ' ' + (it.phaseLabel || ''); }).join(' ');
@@ -4114,6 +4241,7 @@
       }
       return true;
     });
+    state.lastFilteredReminderCases = filteredCases;
 
     filteredCases.forEach(function (c) {
       c.items.sort(function (a, b) {
@@ -4167,25 +4295,44 @@
       if (c.hasPendingApprove) caseStatusBadge = '<span class="badge badge-warn">待審核</span>';
       else if (c.hasActive) caseStatusBadge = '<span class="badge badge-cyan">排程中</span>';
 
+      const isCaseChecked = !!(state.selectedReminderCases && state.selectedReminderCases[c.caseId]);
+      const gInfo = c.gradInfo || {};
+      const gradBadgeHtml = gInfo.hasGrad
+        ? ('<span class="badge ' + (gInfo.isGraduated ? 'badge-on' : 'badge-day') + '">🎓 ' + escapeHtml(gInfo.rocYear + '年畢業' + (gInfo.isGraduated ? '（已畢業）' : '（' + gInfo.gradYm + '）')) + '</span>')
+        : '';
+
       const head = document.createElement('div');
       head.className = 'faq-head';
       head.innerHTML =
         '<div class="faq-head-left">' +
+          '<input type="checkbox" class="rem-case-chk" data-case-id="' + escapeHtml(c.caseId) + '" ' + (isCaseChecked ? 'checked ' : '') + 'onchange="onRemCaseCheckChange(this)" title="勾選此案件以納入群組問卷／訊息發送" style="width:16px;height:16px;cursor:pointer;">' +
           caseStatusBadge +
           '<span class="badge badge-cat">' + escapeHtml(c.applyType) + '</span>' +
+          gradBadgeHtml +
           '<strong style="font-size:15px;color:var(--charcoal);">' + escapeHtml(c.applicantName || '-') + '</strong>' +
           (c.displayName ? ('<span style="font-size:12.5px;color:var(--muted);">（LINE：' + escapeHtml(c.displayName) + '）</span>') : '') +
         '</div>';
 
-      if (canReschedule) {
+      const isFormalEduCase = String(c.applyType || '').indexOf('正式學籍') !== -1 || String(c.applyType || '').indexOf('大專') !== -1 || gInfo.hasGrad;
+      if (canReschedule || isFormalEduCase) {
         const headOps = document.createElement('div');
         headOps.className = 'toolbar-group';
-        const reschBtn = document.createElement('button');
-        reschBtn.type = 'button';
-        reschBtn.className = 'btn btn-xs';
-        reschBtn.textContent = '修訂基準日';
-        reschBtn.onclick = function () { openAdminRescheduleModal(c); };
-        headOps.appendChild(reschBtn);
+        if (isFormalEduCase) {
+          const gradBtn = document.createElement('button');
+          gradBtn.type = 'button';
+          gradBtn.className = 'btn btn-xs';
+          gradBtn.textContent = gInfo.hasGrad ? '改畢業年' : '設畢業年';
+          gradBtn.onclick = function () { promptSetCaseGraduationUI(c); };
+          headOps.appendChild(gradBtn);
+        }
+        if (canReschedule) {
+          const reschBtn = document.createElement('button');
+          reschBtn.type = 'button';
+          reschBtn.className = 'btn btn-xs';
+          reschBtn.textContent = '修訂基準日';
+          reschBtn.onclick = function () { openAdminRescheduleModal(c); };
+          headOps.appendChild(reschBtn);
+        }
         head.appendChild(headOps);
       }
       card.appendChild(head);
@@ -5809,6 +5956,335 @@
       })
       .withFailureHandler(function (err) { setLoading(false); showToast('新增失敗：' + (err.message || err), 'err'); })
       .apiAddCategory(state.token, name);
+  }
+
+
+  
+  
+  
+  function parseCaseGraduationInfo(c) {
+    const firstGrad = (c.items || []).map(function (it) { return it.gradInfo; }).find(function (g) { return g && g.hasGrad; });
+    if (firstGrad) return firstGrad;
+
+    const note = String(c.caseNote || '').trim();
+    const todayYm = new Date().toISOString().slice(0, 7);
+    let m = note.match(/\[畢業:(?:(\d{2,3})年\/)?(\d{4})(?:-(\d{2}))?\]/);
+    if (m) {
+      const wYear = Number(m[2]);
+      const rocYear = m[1] ? String(m[1]) : String(wYear - 1911);
+      const mo = m[3] || '06';
+      const gradYm = wYear + '-' + mo;
+      return {
+        hasGrad: true,
+        rocYear: rocYear,
+        westernYear: String(wYear),
+        gradYm: gradYm,
+        isGraduated: todayYm >= gradYm,
+        label: rocYear + '年 (' + gradYm + ')'
+      };
+    }
+    m = note.match(/(\d{3})\s*(?:學?年度?|年)畢業/);
+    if (m) {
+      const roc = Number(m[1]);
+      const wYear = roc + 1911;
+      const gradYm = wYear + '-06';
+      return {
+        hasGrad: true,
+        rocYear: String(roc),
+        westernYear: String(wYear),
+        gradYm: gradYm,
+        isGraduated: todayYm >= gradYm,
+        label: roc + '年 (' + gradYm + ')'
+      };
+    }
+    return { hasGrad: false, rocYear: '', westernYear: '', gradYm: '', isGraduated: false, label: '' };
+  }
+
+  function refreshGradFilterOptions(scopedCases) {
+    const sel = document.getElementById('remRecGradFilter');
+    if (!sel) return;
+    const currentVal = sel.value || 'ALL';
+    const yearSet = { '114': true, '115': true, '116': true, '117': true, '118': true };
+    (scopedCases || []).forEach(function (c) {
+      if (c.gradInfo && c.gradInfo.rocYear) yearSet[String(c.gradInfo.rocYear)] = true;
+    });
+    const sortedYears = Object.keys(yearSet).sort(function (a, b) { return Number(a) - Number(b); });
+    let html =
+      '<option value="ALL">全部畢業年度</option>' +
+      '<option value="GRADUATED">🎓 已畢業人員（可發送問卷）</option>' +
+      '<option value="EDU_ALL">🎓 全部就學進修名單</option>';
+    sortedYears.forEach(function (roc) {
+      const w = Number(roc) + 1911;
+      html += '<option value="' + escapeHtml(roc) + '">🎓 ' + escapeHtml(roc) + '年畢業 (' + w + ')</option>';
+    });
+    sel.innerHTML = html;
+    if ([...sel.options].some(function (o) { return o.value === currentVal; })) {
+      sel.value = currentVal;
+    }
+  }
+
+  function onRemCaseCheckChange(chk) {
+    if (!state.selectedReminderCases) state.selectedReminderCases = {};
+    const cid = chk.getAttribute('data-case-id');
+    if (!cid) return;
+    if (chk.checked) state.selectedReminderCases[cid] = true;
+    else delete state.selectedReminderCases[cid];
+    updateRemRecSelectedBadge();
+  }
+
+  function toggleSelectAllReminderCases(checked) {
+    if (!state.selectedReminderCases) state.selectedReminderCases = {};
+    const list = state.lastFilteredReminderCases || [];
+    list.forEach(function (c) {
+      if (checked) state.selectedReminderCases[c.caseId] = true;
+      else delete state.selectedReminderCases[c.caseId];
+    });
+    document.querySelectorAll('.rem-case-chk').forEach(function (el) {
+      const cid = el.getAttribute('data-case-id');
+      if (cid) el.checked = !!state.selectedReminderCases[cid];
+    });
+    updateRemRecSelectedBadge();
+  }
+
+  function updateRemRecSelectedBadge() {
+    if (!state.selectedReminderCases) state.selectedReminderCases = {};
+    const checkedIds = Object.keys(state.selectedReminderCases).filter(function (k) { return !!state.selectedReminderCases[k]; });
+    const badge = document.getElementById('remRecSelectedBadge');
+    if (badge) badge.textContent = '已勾選 ' + checkedIds.length + ' 人';
+    const allChk = document.getElementById('remRecSelectAllChk');
+    const filtered = state.lastFilteredReminderCases || [];
+    if (allChk) {
+      allChk.checked = filtered.length > 0 && filtered.every(function (c) { return !!state.selectedReminderCases[c.caseId]; });
+    }
+  }
+
+  function promptSetCaseGraduationUI(caseObj) {
+    const curYm = (caseObj.gradInfo && caseObj.gradInfo.gradYm) || ((new Date().getFullYear() + 1) + '-06');
+    const input = prompt(
+      '請輸入「' + (caseObj.applicantName || caseObj.caseId) + '」的預計或實際畢業年月（西元 YYYY-MM，例如 2026-06 代表 115 年 6 月畢業；留空則移除畢業標記）：',
+      curYm
+    );
+    if (input === null) return;
+    const clean = String(input || '').trim();
+    if (clean && !/^\d{4}-\d{2}$/.test(clean)) {
+      showToast('格式請為 YYYY-MM（例如 2026-06 或 2027-06）', 'err');
+      return;
+    }
+    setLoading(true, '正在更新畢業年度標記...');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        setLoading(false);
+        if (res && res.authError) { doLogout(true); return; }
+        if (res && res.ok) {
+          state.reminderRecords = res.records || state.reminderRecords;
+          renderReminderRecords();
+          showToast(clean ? ('已標記畢業年月為 ' + clean) : '已移除畢業年月標記', 'ok');
+        } else showToast((res && res.message) || '更新失敗', 'err');
+      })
+      .withFailureHandler(function (err) { setLoading(false); showToast('更新異常：' + (err.message || err), 'err'); })
+      .apiAdminUpdateCaseGraduation(state.token, caseObj.caseId, clean);
+  }
+
+  function getSelectedReminderCaseObjects() {
+    if (!state.selectedReminderCases) state.selectedReminderCases = {};
+    const caseMap = {};
+    (state.reminderRecords || []).forEach(function (r) {
+      const cid = r.caseId || ('ROW_' + r.rowIndex);
+      if (!caseMap[cid]) {
+        caseMap[cid] = {
+          caseId: cid,
+          userId: r.userId || '',
+          applicantName: r.applicantName || '',
+          displayName: r.displayName || '',
+          applyType: r.applyType || '',
+          caseNote: r.caseNote || '',
+          items: []
+        };
+      }
+      caseMap[cid].items.push(r);
+    });
+    return Object.keys(state.selectedReminderCases)
+      .filter(function (cid) { return !!state.selectedReminderCases[cid] && !!caseMap[cid]; })
+      .map(function (cid) {
+        const c = caseMap[cid];
+        c.gradInfo = parseCaseGraduationInfo(c);
+        return c;
+      });
+  }
+
+  function openGradSurveyModal() {
+    if (!state.selectedReminderCases) state.selectedReminderCases = {};
+    let selectedList = getSelectedReminderCaseObjects();
+    
+    const gradFilterEl = document.getElementById('remRecGradFilter');
+    if (!selectedList.length && gradFilterEl && gradFilterEl.value !== 'ALL' && (state.lastFilteredReminderCases || []).length > 0) {
+      toggleSelectAllReminderCases(true);
+      selectedList = getSelectedReminderCaseObjects();
+    }
+
+    const urlInp = document.getElementById('gradSurveyBtnUrl');
+    if (urlInp && !urlInp.value.trim()) {
+      urlInp.value = (state.settings && state.settings.liffUrl) || 'https://liff.line.me/';
+    }
+    const bodyInp = document.getElementById('gradSurveyBody');
+    if (bodyInp && !bodyInp.value.trim()) {
+      applyGradSurveyPreset('SURVEY');
+    }
+
+    renderGradSurveyRecipientsInModal();
+    updateGradSurveyPreview();
+    openModal('gradSurveyModal');
+  }
+
+  function applyGradModalQuickFilter(filterVal) {
+    if (!filterVal) return;
+    const gradFilterEl = document.getElementById('remRecGradFilter');
+    if (gradFilterEl) {
+      gradFilterEl.value = filterVal;
+      renderReminderRecords();
+      toggleSelectAllReminderCases(true);
+      renderGradSurveyRecipientsInModal();
+      updateGradSurveyPreview();
+    }
+  }
+
+  function renderGradSurveyRecipientsInModal() {
+    const selectedList = getSelectedReminderCaseObjects();
+    const sumEl = document.getElementById('gradSurveyRecipientSummary');
+    const tagsEl = document.getElementById('gradSurveyRecipientTags');
+    if (sumEl) {
+      sumEl.textContent = '目前已勾選 ' + selectedList.length + ' 案（系統發送時會依 LINE User ID 自動去重，每人僅收 1 則）';
+    }
+    if (!tagsEl) return;
+    if (!selectedList.length) {
+      tagsEl.innerHTML = '<span class="hint" style="margin:0;">尚未勾選名單，請於列表勾選或由右上角「快速依畢業年度重選名單」一鍵帶入。</span>';
+      return;
+    }
+    tagsEl.innerHTML = selectedList.map(function (c) {
+      const gLabel = (c.gradInfo && c.gradInfo.hasGrad) ? ('｜🎓' + c.gradInfo.rocYear + '年') : '';
+      return '<span class="badge badge-cyan" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;">' +
+        escapeHtml((c.applicantName || c.displayName || c.caseId) + gLabel) +
+        '</span>';
+    }).join('');
+  }
+
+  function applyGradSurveyPreset(presetKey) {
+    const titleEl = document.getElementById('gradSurveyTitle');
+    const bodyEl = document.getElementById('gradSurveyBody');
+    const btn1El = document.getElementById('gradSurveyBtnLabel');
+    if (!titleEl || !bodyEl) return;
+
+    if (presetKey === 'EMP') {
+      titleEl.value = '畢業生就業媒合暨穩定就業津貼通知';
+      bodyEl.value = '{稱呼} 您好，恭喜您完成大專校院學業（{備註}）！\n\n雲林縣榮服處提供退除役官兵專屬就業媒合服務，經本處推介就業並穩定任職滿 3 個月以上，每月可申領 4,000～12,000 元穩定就業津貼（最長 12 個月）。歡迎點擊下方按鈕填寫就業意願問卷或預約媒合！';
+      if (btn1El) btn1El.value = '填寫畢業就業意願問卷';
+    } else if (presetKey === 'EXAM_VTC') {
+      titleEl.value = '畢業後國家考試與職訓進修補助通知';
+      bodyEl.value = '{稱呼} 您好，關心您於「{備註}」畢業後的職涯規劃！\n\n若您畢業後規劃報考公職／國營事業考試（就業考試補助）或參加專業技術職訓班隊（會外職訓補助），本處皆有提供補助與期程自動提醒服務。歡迎填寫下方線上問卷告訴我們您的需求！';
+      if (btn1El) btn1El.value = '填寫畢業後進修與考試問卷';
+    } else {
+      titleEl.value = '大專校院畢業生關懷暨線上問卷調查';
+      bodyEl.value = '{稱呼} 您好，恭喜您順利完成「{備註}」學業！\n\n雲林縣榮服處為了解畢業退除役官兵最新就業與進修動向，並提供後續就業媒合、職訓或國家考試補助資訊，誠摯邀請您撥冗 1 分鐘點擊下方按鈕填寫線上問卷，感謝您的協助！';
+      if (btn1El) btn1El.value = '填寫畢業生線上問卷';
+    }
+    updateGradSurveyPreview();
+  }
+
+  function insertGradSurveyVar(varTag) {
+    const area = document.getElementById('gradSurveyBody');
+    if (!area) return;
+    const start = area.selectionStart || 0;
+    const end = area.selectionEnd || 0;
+    const val = area.value || '';
+    area.value = val.slice(0, start) + varTag + val.slice(end);
+    area.focus();
+    area.selectionStart = area.selectionEnd = start + varTag.length;
+    updateGradSurveyPreview();
+  }
+
+  function updateGradSurveyPreview() {
+    const previewEl = document.getElementById('gradSurveyLivePreview');
+    if (!previewEl) return;
+    const selectedList = getSelectedReminderCaseObjects();
+    const sample = selectedList[0] || {
+      applicantName: '王小明',
+      displayName: '小明',
+      applyType: '就讀正式學籍（已就讀）',
+      caseNote: '國立雲林科技大學 [畢業:115年/2026-06]',
+      gradInfo: { label: '115年 (2026-06)' }
+    };
+    const title = (document.getElementById('gradSurveyTitle').value || '畢業生關懷暨線上問卷調查').trim();
+    const rawBody = (document.getElementById('gradSurveyBody').value || '').trim();
+    const btn1 = (document.getElementById('gradSurveyBtnLabel').value || '').trim();
+    const url1 = (document.getElementById('gradSurveyBtnUrl').value || '').trim();
+    const btn2 = (document.getElementById('gradSurveyBtnLabel2').value || '').trim();
+    const url2 = (document.getElementById('gradSurveyBtnUrl2').value || '').trim();
+
+    const renderedBody = rawBody
+      .replace(/\{稱呼\}/g, sample.applicantName || sample.displayName || '退除役官兵')
+      .replace(/\{姓名\}/g, sample.applicantName || '王小明')
+      .replace(/\{申請種類\}/g, sample.applyType || '就讀正式學籍')
+      .replace(/\{備註\}/g, sample.caseNote || '國立雲林科技大學')
+      .replace(/\{畢業年度\}/g, (sample.gradInfo && sample.gradInfo.label) || '115年 (2026-06)');
+
+    const lines = ['【' + title + '】', renderedBody];
+    if (btn1 && url1) lines.push('\n🔘 [' + btn1 + '] → ' + url1);
+    if (btn2 && url2) lines.push('🔘 [' + btn2 + '] → ' + url2);
+    previewEl.textContent = lines.join('\n');
+  }
+
+  function sendBatchGradSurveyUI() {
+    const selectedList = getSelectedReminderCaseObjects();
+    if (!selectedList.length) {
+      showToast('請先勾選至少 1 位要發送的畢業人員名單', 'err');
+      return;
+    }
+    const cardTitle = (document.getElementById('gradSurveyTitle').value || '').trim();
+    const messageTemplate = (document.getElementById('gradSurveyBody').value || '').trim();
+    const buttonLabel = (document.getElementById('gradSurveyBtnLabel').value || '').trim();
+    const buttonUrl = (document.getElementById('gradSurveyBtnUrl').value || '').trim();
+    const buttonLabel2 = (document.getElementById('gradSurveyBtnLabel2').value || '').trim();
+    const buttonUrl2 = (document.getElementById('gradSurveyBtnUrl2').value || '').trim();
+
+    if (!messageTemplate) {
+      showToast('請填寫要發送的訊息內容', 'err');
+      return;
+    }
+    if (buttonLabel && buttonUrl && !/^https?:\/\//i.test(buttonUrl)) {
+      showToast('按鈕 1 網址請以 https:// 開頭', 'err');
+      return;
+    }
+    if (!confirm('確定要對目前已勾選的 ' + selectedList.length + ' 筆名單群組發送 LINE 畢業問卷／關懷訊息嗎？')) return;
+
+    setLoading(true, '正在群組推播 LINE 畢業問卷訊息...');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        setLoading(false);
+        if (res && res.authError) { doLogout(true); return; }
+        if (res && res.ok) {
+          closeModal('gradSurveyModal');
+          state.reminderRecords = res.records || state.reminderRecords;
+          state.reminderPushStats = res.pushStats || state.reminderPushStats;
+          renderReminderDashboard();
+          renderReminderRecords();
+          showToast(res.message || '群組發送完成', 'ok');
+        } else {
+          showToast((res && res.message) || '發送失敗', 'err');
+        }
+      })
+      .withFailureHandler(function (err) {
+        setLoading(false);
+        showToast('發送異常：' + (err.message || err), 'err');
+      })
+      .apiSendBatchGraduateSurvey(state.token, {
+        caseIds: selectedList.map(function (c) { return c.caseId; }),
+        cardTitle: cardTitle,
+        messageTemplate: messageTemplate,
+        buttonLabel: buttonLabel,
+        buttonUrl: buttonUrl,
+        buttonLabel2: buttonLabel2,
+        buttonUrl2: buttonUrl2
+      });
   }
 
   function deleteCategoryUI(cat) {
